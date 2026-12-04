@@ -4,7 +4,7 @@ const { chromium } = require("playwright"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
-const stub = `export const auth={};const families=[],history=[];let config=null;export const session=u=>u?.email==='andrewpcarlson85@gmail.com'&&u.emailVerified;
+const stub = `export const auth={};const families=[{id:'legacy',version:1,name:'Legacy Example',source:'CSV import',months:12,startDate:'2027-07-01',students:[{name:'Legacy Student',grade:'8',years:5,sda:true,mtka:true,conference:false,partnerId:'',tier:'',scholarship:0,overrides:{tuition:865300,subsidy:80000,sda:34600,mtka:100000,loyalty:0},overrideReason:'Old import'}]}],history=[];let config=null;export const session=u=>u?.email==='andrewpcarlson85@gmail.com'&&u.emailVerified;
 export const load=async()=>({config:config?{data:config,version:1}:null,families:families.map(f=>({id:f.id,version:f.version,data:structuredClone(f)}))});
 export const saveFamily=async(f)=>{if(window.failSave)throw Error('Simulated save failure');const old=families.find(x=>x.id===f.id),v=(old?.version||0)+1,data=structuredClone({...f,version:v});if(old)families.splice(families.indexOf(old),1,data);else families.push(data);return v;};
 export const saveSettings=async(c)=>{config=structuredClone(c);return 1;};export const plans=async id=>history.filter(p=>p.familyId===id);
@@ -59,6 +59,28 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
   try {
     await page.goto(base + "/tuition.html");
     await page.locator("#app").waitFor({ state: "visible" });
+    assert.equal(await page.getByText("Imported", { exact: true }).count(), 0);
+    await page.locator('[data-open="legacy"]').click();
+    assert.equal(await page.locator('[name^="override-"]').count(), 0);
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("$6,157.00"),
+    );
+    await fill("years", "0", page.locator('[data-student="0"]'));
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("$6,507.00"),
+    );
+    await page.locator("#save-family").click();
+    await saved();
+    await page.locator("[data-back]").click();
+    await page.locator('[data-open="legacy"]').click();
+    assert.equal(
+      await page.locator('[data-student="0"] [name="years"]').inputValue(),
+      "0",
+    );
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("$6,507.00"),
+    );
+    await page.locator("[data-back]").click();
     await page.locator('[data-view="settings"]').click();
     await fill("schoolName", "Example Academy");
     await page.locator("[data-add-partner]").click();
@@ -154,24 +176,26 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
     await page.locator('[data-view="import"]').click();
     const csv =
       'Last Name,First Name,Students,Grade Level,Tuition,MCA Subsidy,Total\nImport Example,Parent,,,,,\n,,Imported Student,K,"$8,653.00",$800.00,"$7,853.00"\n,,Family Total,,,,"$7,853.00"\n';
-    await page
-      .locator("#csv-file")
-      .setInputFiles({
-        name: "synthetic.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(csv),
-      });
+    await page.locator("#csv-file").setInputFiles({
+      name: "synthetic.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
     await page.locator("[data-import-confirm]").waitFor();
     await page.locator("[data-import-confirm]").click();
     await page.locator("#family-search").waitFor();
     await page.locator("#family-search").fill("Import Example");
     await page.locator("[data-open]").click();
-    assert.equal(
-      await page
-        .locator('[data-student="0"] [name="override-tuition"]')
-        .inputValue(),
-      "8653.00",
+    assert.equal(await page.locator('[name^="override-"]').count(), 0);
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("$7,853.00"),
     );
+    await fill("years", "4", page.locator('[data-student="0"]'));
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("$7,503.00"),
+    );
+    await page.locator("#save-family").click();
+    await saved();
     await page.locator("[data-back]").click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
@@ -221,7 +245,7 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
     }
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: family editor, combined aid, partner settings, immutable plan history, PDF/private notes, failed save retention, name/grade search, scholarships, CSV import, mobile layout, sign-out clearing, owner-only gate.",
+      "PASS: family editor, combined aid, partner settings, immutable plan history, PDF/private notes, failed save retention, name/grade search, scholarships, automatic legacy/CSV families without badges or overrides, mobile layout, sign-out clearing, owner-only gate.",
     );
   } catch (error) {
     await page.screenshot({

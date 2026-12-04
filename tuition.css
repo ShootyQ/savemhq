@@ -527,11 +527,7 @@ dialog::backdrop {
   padding: 26px;
   border-radius: 9px;
 }
-.overrides-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
+
 .danger-box {
   border-left: 3px solid #b07a26;
   padding-left: 12px;
@@ -641,8 +637,7 @@ dialog::backdrop {
   }
   .form-grid,
   .student .form-grid,
-  .filters,
-  .overrides-list {
+  .filters {
     grid-template-columns: 1fr;
   }
   .partner-row {

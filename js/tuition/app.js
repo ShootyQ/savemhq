@@ -1,4 +1,4 @@
-import * as API from "./api.js";
+import * as API from "./api.js?v=automatic-aid-1";
 import {
   onAuthStateChanged,
   GoogleAuthProvider,
@@ -75,8 +75,6 @@ function newStudent() {
     tier: "",
     partnerId: "",
     scholarship: 0,
-    overrides: {},
-    overrideReason: "",
   };
 }
 async function reload() {
@@ -89,7 +87,7 @@ async function reload() {
   };
   state.settingsVersion = data.config?.version || 0;
   state.families = data.families.map((f) => ({
-    ...f.data,
+    ...M.normalizeFamily(f.data),
     id: f.id,
     version: f.version,
   }));
@@ -159,7 +157,7 @@ function familyResults() {
           try {
             result = M.calculate(f, state.config);
           } catch {}
-          return `<tr><td><strong>${e(f.name)}</strong><span class="muted">${e(f.parents)}</span>${f.source ? '<br><span class="pill">Imported</span>' : ""}</td><td>${f.students.map((s) => `${e(s.name)} <span class="muted">/ ${e(s.grade)}</span>`).join("<br>")}</td><td class="number">${result ? M.money(result.net) : "Review needed"}</td><td>${f.months === 1 ? "Full pay" : e(f.months) + " months"}</td><td>${btn("Open", `data-open="${e(f.id)}"`)}</td></tr>`;
+          return `<tr><td><strong>${e(f.name)}</strong><span class="muted">${e(f.parents)}</span></td><td>${f.students.map((s) => `${e(s.name)} <span class="muted">/ ${e(s.grade)}</span>`).join("<br>")}</td><td class="number">${result ? M.money(result.net) : "Review needed"}</td><td>${f.months === 1 ? "Full pay" : e(f.months) + " months"}</td><td>${btn("Open", `data-open="${e(f.id)}"`)}</td></tr>`;
         })
         .join("")}</tbody></table></div>`
     : `<div class="empty"><h2>${state.families.length ? "No matching families" : "Start with a family"}</h2><p class="muted">${state.families.length ? "Try another name or grade." : "Add students and their grades, or import your existing spreadsheet."}</p>${btn("New family", "data-new-family", true)} ${btn("Import CSV", "data-go-import")}</div>`;
@@ -184,7 +182,7 @@ function studentCard(s, i) {
     "Grade",
     s.grade,
     M.GRADES.map((g) => [g, g]),
-  )}${input("years", "Years attended", s.years, "number", 'min="0" max="30" step="1" required')}${yesno("conference", "Conference employee discount", s.conference)}${yesno("sda", "SDA church member", s.sda)}${yesno("mtka", "MTKA church member", s.mtka)}${select("partnerId", "Partner church", s.partnerId, [["", "None"], ...state.config.partners.map((p) => [p.id, p.name])])}${select("tier", "Outreach / Worthy eligibility", s.tier, [["", "None"], ...M.TIERS.map((t) => [t, t])])}${input("scholarship", "Scholarship ($)", dollars(s.scholarship), "number", 'min="0" step="0.01" required')}<p class="help">MCA subsidy applies automatically. Four or more years earns loyalty aid.${i > 0 ? " This child receives the sibling discount." : ""}</p></div><details ${Object.keys(s.overrides || {}).length ? "open" : ""}><summary>Special arrangements & imported amounts ${Object.keys(s.overrides || {}).length ? "· Active overrides" : ""}</summary><p class="help">Blank fields use the current automatic calculation. An entered amount, including $0, replaces that line. Imported values stay fixed until cleared.</p><div class="overrides-list">${["tuition", ...M.KEYS].map((k) => input("override-" + k, labels[k] + " override ($)", s.overrides?.[k] === undefined ? "" : dollars(s.overrides[k]), "number", 'min="0" step="0.01"')).join("")}</div><div class="form-grid">${area("overrideReason", "Reason for overrides", s.overrideReason)}</div>${btn("Clear all overrides", `data-clear-overrides="${i}"`)}</details></section>`;
+  )}${input("years", "Years attended", s.years, "number", 'min="0" max="30" step="1" required')}${yesno("conference", "Conference employee discount", s.conference)}${yesno("sda", "SDA church member", s.sda)}${yesno("mtka", "MTKA church member", s.mtka)}${select("partnerId", "Partner church", s.partnerId, [["", "None"], ...state.config.partners.map((p) => [p.id, p.name])])}${select("tier", "Outreach / Worthy eligibility", s.tier, [["", "None"], ...M.TIERS.map((t) => [t, t])])}${input("scholarship", "Scholarship ($)", dollars(s.scholarship), "number", 'min="0" step="0.01" required')}<p class="help">MCA subsidy applies automatically. Four or more years earns loyalty aid.${i > 0 ? " This child receives the sibling discount." : ""}</p></div></section>`;
 }
 function renderEditor() {
   const f = state.family;
@@ -230,13 +228,7 @@ function readFamily() {
       partnerId: field("partnerId"),
       tier: field("tier"),
       scholarship: M.cents(field("scholarship")),
-      overrideReason: field("overrideReason"),
     });
-    s.overrides = {};
-    for (const k of ["tuition", ...M.KEYS]) {
-      const value = field("override-" + k);
-      if (value !== "") s.overrides[k] = M.cents(value);
-    }
   });
 }
 function updateCalculation() {
@@ -274,7 +266,7 @@ function updateCalculation() {
 }
 async function openFamily(f) {
   if (!canLeave()) return;
-  state.family = clone(f);
+  state.family = M.normalizeFamily(f);
   state.dirty = false;
   state.plans = [];
   nav("editor");
@@ -373,7 +365,7 @@ function renderScholarships() {
     f.students.map((s) => ({
       f,
       s,
-      award: s.overrides?.scholarship ?? s.scholarship ?? 0,
+      award: s.scholarship || 0,
     })),
   );
   $("#content").innerHTML =
@@ -393,10 +385,10 @@ function renderScholarships() {
 }
 function renderImport() {
   $("#content").innerHTML =
-    `<section class="panel"><h2>Bring your spreadsheet with you</h2><p class="muted tagline">Preview families before importing. Student awards are preserved as explicit overrides; review membership, years attended, and partner churches afterward.</p><label class="upload-box">Detailed by Student CSV<input id="csv-file" type="file" accept=".csv,text/csv"><small>The file is read in your browser. Only selected families are saved to your private Firebase workspace.</small></label><div id="import-preview">${state.import ? importPreview() : ""}</div></section>`;
+    `<section class="panel"><h2>Bring your spreadsheet with you</h2><p class="muted tagline">Preview families before importing. All families use the current school-year rates. Review membership, years attended, and partner churches before issuing a plan.</p><label class="upload-box">Detailed by Student CSV<input id="csv-file" type="file" accept=".csv,text/csv"><small>The file is read in your browser. Only selected families are saved to your private Firebase workspace.</small></label><div id="import-preview">${state.import ? importPreview() : ""}</div></section>`;
 }
 function importPreview() {
-  return `<div class="section-head"><h2>${state.import.families.length} families found</h2><span class="muted">Review before importing</span></div><p class="warning">Imported aid remains fixed until you clear its overrides. Payment dates default to July 1, 2027; confirm the new year’s arrangement. Uncheck families you do not want to import.</p>${state.import.warnings.map((w) => `<p class="help">${e(w)}</p>`).join("")}${state.import.families.map((f, i) => `<div class="import-entry"><label class="check-label"><input type="checkbox" data-import-family="${i}" checked>${e(f.name)} · ${f.students.length} students · ${M.money(M.calculate(f, state.config).net)}</label>${state.families.some((old) => old.name.toLowerCase() === f.name.toLowerCase()) ? '<p class="warning">A family with this name already exists. Uncheck this entry to avoid a duplicate.</p>' : ""}${f.warnings.length ? `<details><summary>${f.warnings.length} review notes</summary><ul>${f.warnings.map((w) => `<li>${e(w)}</li>`).join("")}</ul></details>` : ""}</div>`).join("")}<div class="save-bar"><p class="help">Existing records will not be overwritten.</p>${btn("Import selected families", "data-import-confirm", true)}</div>`;
+  return `<div class="section-head"><h2>${state.import.families.length} families found</h2><span class="muted">Review before importing</span></div><p class="warning">Tuition and aid are calculated automatically. Enter actual years attended and confirm partner churches; spreadsheet totals may differ. Payment dates begin July 1 of the school year by default. Uncheck families you do not want to import.</p>${state.import.warnings.map((w) => `<p class="help">${e(w)}</p>`).join("")}${state.import.families.map((f, i) => `<div class="import-entry"><label class="check-label"><input type="checkbox" data-import-family="${i}" checked>${e(f.name)} · ${f.students.length} students · ${M.money(M.calculate(f, state.config).net)}</label>${state.families.some((old) => old.name.toLowerCase() === f.name.toLowerCase()) ? '<p class="warning">A family with this name already exists. Uncheck this entry to avoid a duplicate.</p>' : ""}${f.warnings.length ? `<details><summary>${f.warnings.length} review notes</summary><ul>${f.warnings.map((w) => `<li>${e(w)}</li>`).join("")}</ul></details>` : ""}</div>`).join("")}<div class="save-bar"><p class="help">Existing records will not be overwritten.</p>${btn("Import selected families", "data-import-confirm", true)}</div>`;
 }
 async function handleClick(event) {
   const button = event.target.closest("button");
@@ -456,21 +448,6 @@ async function handleClick(event) {
       state.family.students.unshift(s);
       state.dirty = true;
       renderEditor();
-      return;
-    }
-    if (d.clearOverrides !== undefined) {
-      readFamily();
-      if (
-        confirm(
-          "Use automatic rates for all of this student’s tuition and aid?",
-        )
-      ) {
-        const s = state.family.students[Number(d.clearOverrides)];
-        s.overrides = {};
-        s.overrideReason = "";
-        state.dirty = true;
-        renderEditor();
-      }
       return;
     }
     if (d.preview !== undefined) {
@@ -562,7 +539,7 @@ async function handleClick(event) {
       await reload();
       nav("families");
       notice(
-        "Selected families imported. Review their preserved awards before issuing plans.",
+        "Selected families imported. Review eligibility and years attended before issuing plans.",
       );
     }
   } catch (error) {

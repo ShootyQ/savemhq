@@ -109,6 +109,19 @@
     });
     return s;
   }
+  // Legacy import metadata is removed on read/save. Eligibility remains editable;
+  // old line-item amounts must never pin a live tuition calculation.
+  function normalizeFamily(family) {
+    const clean = JSON.parse(JSON.stringify(family));
+    for (const key of ["source", "expectedTotal", "warnings", "importId"])
+      delete clean[key];
+    clean.students = clean.students.map((student) => {
+      delete student.overrides;
+      delete student.overrideReason;
+      return student;
+    });
+    return clean;
+  }
   function student(s, index, config) {
     if (!s.name?.trim() || !GRADES.includes(String(s.grade)))
       throw Error("Each student needs a name and valid grade.");
@@ -138,18 +151,7 @@
       match: 0,
       pfe: 0,
     };
-    let tuition = band.tuition;
-    const overrides = s.overrides || {};
-    if (Object.keys(overrides).length && !s.overrideReason?.trim())
-      throw Error(
-        "Explain each student’s special arrangement or imported amounts.",
-      );
-    for (const [key, value] of Object.entries(overrides)) {
-      amount(value);
-      if (key === "tuition") tuition = value;
-      else if (KEYS.includes(key)) deductions[key] = value;
-      else throw Error("Unknown tuition override.");
-    }
+    const tuition = band.tuition;
     const totalAid = Object.values(deductions).reduce((a, b) => a + b, 0);
     return {
       name: s.name.trim(),
@@ -220,7 +222,7 @@
     return {
       schema: 1,
       year: config.year,
-      family: JSON.parse(JSON.stringify(family)),
+      family: normalizeFamily(family),
       settings: JSON.parse(JSON.stringify(config)),
       result,
       installments,
@@ -303,9 +305,8 @@
           phone: "",
           notes: "",
           months: 12,
-          startDate: "2027-07-01",
+          startDate: config.year.slice(0, 4) + "-07-01",
           students: [],
-          source: "CSV import",
           expectedTotal: null,
           warnings: [],
         };
@@ -344,54 +345,54 @@
         return;
       }
       try {
-        const overrides = Object.fromEntries(
+        const amounts = Object.fromEntries(
           Object.entries(map).map(([k, h]) => [k, cents(r[h])]),
         );
-        overrides.worthy += cents(r.Outreach);
+        amounts.worthy += cents(r.Outreach);
         const high = Number(r["Grade Level"]) >= 9;
         const s = {
           name: r.Students,
           grade: r["Grade Level"],
           years: 0,
-          sda: overrides.sda > 0,
-          mtka: overrides.mtka > 0,
-          conference: overrides.conference > 0,
+          sda: amounts.sda > 0,
+          mtka: amounts.mtka > 0,
+          conference: amounts.conference > 0,
           partnerId: "",
-          tier: "",
-          scholarship: overrides.scholarship,
-          overrides,
-          overrideReason:
-            "Imported spreadsheet amounts; eligibility and years attended need review.",
+          tier:
+            amounts.worthy > 0
+              ? TIERS[
+                  (high ? config.high : config.lower).worthy.indexOf(
+                    amounts.worthy,
+                  )
+                ] || ""
+              : "",
+          scholarship: amounts.scholarship,
         };
         family.students.push(s);
-        if (overrides.worthy > 0)
+        if (amounts.worthy > 0)
           family.warnings.push(
             s.name + ": confirm MTKA membership and Outreach/Worthy tier.",
           );
-        if (overrides.loyalty > 0)
-          family.warnings.push(
-            s.name +
-              ": enter actual years attended (imported loyalty preserved).",
-          );
-        if (overrides.partner > 0)
-          family.warnings.push(
-            s.name + ": assign a partner church (imported award preserved).",
-          );
+        if (amounts.loyalty > 0)
+          family.warnings.push(s.name + ": enter actual years attended.");
+        if (amounts.partner > 0)
+          family.warnings.push(s.name + ": assign a partner church.");
         if (
           r.Total &&
           student(s, family.students.length - 1, config).net !== cents(r.Total)
         )
           family.warnings.push(
             s.name +
-              ": visible deductions do not match the spreadsheet student total.",
+              ": automatic tuition differs from the spreadsheet; review eligibility and years attended.",
           );
         if (
-          overrides.loyalty !==
+          amounts.loyalty !==
             (high ? config.high.loyalty : config.lower.loyalty) &&
-          overrides.loyalty > 0
+          amounts.loyalty > 0
         )
           family.warnings.push(
-            s.name + ": nonstandard loyalty amount retained.",
+            s.name +
+              ": previous loyalty amount differs from the current school-year rate.",
           );
       } catch (error) {
         family.warnings.push("Row " + (rowIndex + 2) + ": " + error.message);
@@ -418,6 +419,7 @@
     cents,
     money,
     settings,
+    normalizeFamily,
     calculate,
     schedule,
     plan,
