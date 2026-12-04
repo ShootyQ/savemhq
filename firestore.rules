@@ -1,6 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // MCA Tuition is private to the verified legacy Desk owner; no shared access.
+    function isTuitionOwner(ownerUid) {
+      return request.auth != null && request.auth.uid == ownerUid
+        && request.auth.token.email == "andrewpcarlson85@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+    function tuitionRecordIsValid() {
+      return request.resource.data.keys().hasOnly(["year", "data", "version", "updatedAt"])
+        && request.resource.data.keys().hasAll(["year", "data", "version", "updatedAt"])
+        && request.resource.data.year.matches('20[0-9]{2}-[0-9]{2}')
+        && request.resource.data.data is map
+        && request.resource.data.version is int
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /tuitionWorkspaces/{ownerUid}/{collection}/{recordId} {
+      allow read: if isTuitionOwner(ownerUid) && collection in ["settings", "families", "plans"];
+      allow create: if isTuitionOwner(ownerUid)
+        && ((collection in ["settings", "families"] && tuitionRecordIsValid()
+          && request.resource.data.version == 1
+          && (collection != "settings" || request.resource.data.year == recordId))
+        || (collection == "plans"
+          && request.resource.data.keys().hasOnly(["year", "familyId", "data", "createdAt"])
+          && request.resource.data.keys().hasAll(["year", "familyId", "data", "createdAt"])
+          && request.resource.data.year.matches('20[0-9]{2}-[0-9]{2}')
+          && request.resource.data.familyId is string
+          && request.resource.data.data is map
+          && request.resource.data.createdAt == request.time));
+      allow update: if isTuitionOwner(ownerUid) && collection in ["settings", "families"]
+        && tuitionRecordIsValid() && request.resource.data.year == resource.data.year
+        && request.resource.data.version == resource.data.version + 1;
+      // Finalized plans cannot be edited or removed by clients.
+      allow delete: if false;
+    }
+
     // Personal project billing is a distinct admin-owned workspace.
     match /projectBilling/{ownerUid}/{collection}/{recordId} {
       allow read: if request.auth != null
