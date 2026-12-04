@@ -152,6 +152,42 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
     await page.locator("[data-plan]").click();
     assert.equal(await page.locator("#print-document").innerText(), old);
     await page.locator("#close-preview").click();
+    await page.locator('[name="months"]').selectOption("2");
+    await fill("startDate", "2027-08-31");
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes(
+        "Twice a year (semesterly)",
+      ),
+    );
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("2028-02-29"),
+    );
+    assert.ok(
+      !(await page.locator("#calculation").innerText()).includes("per month"),
+    );
+    await page.locator("[data-finalize]").click();
+    await page.locator("#preview").waitFor({ state: "visible" });
+    const semester = await page.locator("#print-document").innerText();
+    assert.ok(semester.includes("Twice-yearly (semester) payment schedule"));
+    assert.ok(
+      semester.includes("2027-08-31") && semester.includes("2028-02-29"),
+    );
+    assert.ok(semester.includes("Total scheduled: $12,114.00"));
+    assert.ok(!semester.includes("Full-payment savings"));
+    assert.equal(
+      await page
+        .locator("#print-document table")
+        .last()
+        .locator("tbody tr")
+        .count(),
+      2,
+    );
+    await page.pdf({
+      path: "/tmp/mca-semester-plan.pdf",
+      format: "Letter",
+      printBackground: true,
+    });
+    await page.locator("#close-preview").click();
     await page.evaluate(() => (window.failSave = true));
     await fill("parents", "Edited Parent");
     await page.locator("#save-family").click();
@@ -168,6 +204,17 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
     await page.locator('[data-view="families"]').click();
     await page.locator("#family-search").fill("Second Student");
     assert.equal(await page.locator("#family-results tbody tr").count(), 1);
+    assert.ok(
+      (await page.locator("#family-results").innerText()).includes(
+        "Twice a year (semesterly)",
+      ),
+    );
+    await page.locator("[data-open]").click();
+    assert.equal(await page.locator('[name="months"]').inputValue(), "2");
+    assert.ok(
+      (await page.locator("#calculation").innerText()).includes("2028-02-29"),
+    );
+    await page.locator("[data-back]").click();
     await page.locator("#grade-filter").selectOption("PK");
     assert.equal(await page.locator("#family-results tbody tr").count(), 0);
     await page.locator("#grade-filter").selectOption("");

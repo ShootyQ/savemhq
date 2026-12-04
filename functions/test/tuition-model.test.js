@@ -186,3 +186,37 @@ test("CSV Outreach/Worthy amounts map to an editable tier only when they match t
   );
   assert.ok(imported.students.every((s) => !("overrides" in s)));
 });
+
+test("semester plans split net tuition into two payments six months apart without prepay savings", () => {
+  const family = f([s({ sda: true, mtka: true, years: 4 })]);
+  family.months = 2;
+  family.startDate = "2027-08-31";
+  const p = M.plan(family, M.DEFAULTS);
+  assert.equal(p.total, p.result.net);
+  assert.notEqual(p.total, p.result.prepay);
+  assert.deepEqual(p.installments, [
+    { due: "2027-08-31", amount: 307850 },
+    { due: "2028-02-29", amount: 307850 },
+  ]);
+  assert.deepEqual(M.schedule(10001, 2, "2027-07-01"), [
+    { due: "2027-07-01", amount: 5000 },
+    { due: "2028-01-01", amount: 5001 },
+  ]);
+  assert.equal(M.schedule(10000, 2, "2028-08-31")[1].due, "2029-02-28");
+});
+test("CSV semester choices select twice-yearly rather than a two-month plan", () => {
+  for (const choice of [
+    "Semesterly",
+    "Twice a year",
+    "Semi-annual",
+    "2 payments",
+  ]) {
+    const csv =
+      "Last Name,First Name,Students,Grade Level,Tuition,Total,Choice\nExample,Parent,,,,," +
+      choice +
+      "\n,,Student,5,8653,7853,\n";
+    const family = M.importCSV(csv).families[0];
+    assert.equal(family.months, 2);
+    assert.equal(M.plan(family, M.DEFAULTS).installments[1].due, "2028-01-01");
+  }
+});
