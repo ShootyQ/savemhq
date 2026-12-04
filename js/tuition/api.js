@@ -48,7 +48,7 @@ export async function saveFamily(family, config) {
   return save(
     "families",
     family.id,
-    { year: config.year, data: family },
+    { year: config.year, data: M.normalizeFamily(family) },
     family.version || 0,
   );
 }
@@ -92,7 +92,7 @@ export async function importFamilies(families, config, ids) {
     const id = ids[i];
     batch.set(ref("families", id), {
       year: config.year,
-      data: { ...f, id },
+      data: { ...M.normalizeFamily(f), id },
       version: 1,
       updatedAt: serverTimestamp(),
     });

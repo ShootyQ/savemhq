@@ -12,7 +12,6 @@ const s = (extra = {}) => ({
   partnerId: "",
   tier: "",
   scholarship: 0,
-  overrides: {},
   ...extra,
 });
 const f = (students = [s()]) => ({
@@ -103,19 +102,45 @@ test("full pay discounts net after aid and installment pennies sum exactly", () 
   }
   assert.equal(M.schedule(100, 12, "2027-07-01").at(-1).due, "2028-06-01");
 });
-test("special arrangements require a reason; net cannot become negative", () => {
-  assert.throws(
-    () => M.calculate(f([s({ overrides: { tuition: 1 } })])),
-    /Explain/,
+test("legacy overrides cannot pin tuition or aid; normal eligibility controls every calculation", () => {
+  const legacy = s({
+    sda: true,
+    mtka: true,
+    years: 0,
+    overrides: { tuition: 1, subsidy: 0, loyalty: 35000, mtka: 60000 },
+    overrideReason: "",
+  });
+  const family = f([legacy]);
+  assert.equal(M.calculate(family).net, 650700);
+  legacy.years = 5;
+  assert.equal(M.calculate(family).net, 615700);
+  legacy.mtka = false;
+  assert.equal(M.calculate(family).net, 715700);
+  const config = c();
+  config.lower.tuition = 900000;
+  assert.equal(M.calculate(family, config).net, 750400);
+  const clean = M.normalizeFamily({
+    ...family,
+    source: "CSV import",
+    expectedTotal: 1,
+    warnings: ["old warning"],
+  });
+  assert.equal(clean.source, undefined);
+  assert.equal(clean.warnings, undefined);
+  assert.equal(clean.students[0].overrides, undefined);
+  assert.equal(clean.students[0].overrideReason, undefined);
+  assert.equal(clean.students[0].years, 5);
+  assert.equal(clean.students[0].sda, true);
+  assert.ok(legacy.overrides); // Reading does not mutate stored or finalized source objects.
+  assert.equal(
+    M.plan(family, M.DEFAULTS).family.students[0].overrides,
+    undefined,
   );
+});
+test("net cannot become negative; invalid money and payment dates are rejected", () => {
   const r = M.calculate(f([s({ scholarship: 900000 })]));
   assert.equal(r.net, 0);
   assert.equal(r.excessAid, 114700);
-  const imported = s({
-    overrides: { mtka: 60000, loyalty: 30000 },
-    overrideReason: "Prior arrangement",
-  });
-  assert.equal(M.calculate(f([imported])).net, 695300);
   assert.throws(() => M.cents("-1"));
   assert.throws(() => M.cents("12.345"));
   assert.throws(() => M.schedule(100, 9, "2027-02-30"));
@@ -129,7 +154,7 @@ test("snapshots are independent of later family/rate edits", () => {
   assert.equal(p.family.students[0].name, "Student");
   assert.equal(p.settings.lower.tuition, 865300);
 });
-test("CSV honors family headers, quoted cells, totals, notes and explicit overrides", () => {
+test("CSV uses normal eligibility fields without importing fixed tuition amounts", () => {
   const csv =
     'Last Name,First Name,Students,Grade Level,Tuition,MCA Subsidy,Partner - MTKA,Total,Notes\r\nExample,"Parent, Guardian",,,,,,,\r\n,,Student,4,"$8,653.00",$800.00,$600.00,"$7,253.00","Monthly, on the 5th"\r\n,,Family Total,,,,,"$7,253.00",\r\n,,Grand Total,83,,,,,\r\n';
   const result = M.importCSV(csv);
@@ -137,11 +162,27 @@ test("CSV honors family headers, quoted cells, totals, notes and explicit overri
   const family = result.families[0];
   assert.equal(family.students.length, 1);
   assert.equal(family.parents, "Parent, Guardian");
-  assert.equal(family.students[0].overrides.mtka, 60000);
-  assert.equal(M.calculate(family).net, 725300);
+  assert.equal(family.students[0].overrides, undefined);
+  assert.equal(family.students[0].mtka, true);
+  assert.equal(family.source, undefined);
+  assert.equal(M.calculate(family).net, 685300);
+  assert.ok(
+    family.warnings.some((w) => w.includes("automatic tuition differs")),
+  );
   assert.equal(family.expectedTotal, 725300);
   assert.match(family.notes, /Monthly, on the 5th/);
   assert.equal(result.warnings.length, 1);
   assert.throws(() => M.importCSV("bad,headers\nx,y"), /missing/);
   assert.throws(() => M.parseCSV('"unclosed'), /unclosed/);
+});
+
+test("CSV Outreach/Worthy amounts map to an editable tier only when they match the current chart", () => {
+  const csv =
+    "Last Name,First Name,Students,Grade Level,Tuition,MTKA Worthy,Outreach,Total\nExample,Parent,,,,,,\n,,Lower,4,8653,427,0,8226\n,,Upper,10,10816,0,2132,8684\n,,Special,2,8653,1200,0,7453\n";
+  const imported = M.importCSV(csv).families[0];
+  assert.deepEqual(
+    imported.students.map((s) => s.tier),
+    ["300%", "125%", ""],
+  );
+  assert.ok(imported.students.every((s) => !("overrides" in s)));
 });
