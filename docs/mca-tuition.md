@@ -29,7 +29,7 @@ All applicable aid combines. Partner-church awards are configured per division; 
 | PK–8 | $2,133 | $1,707 | $1,280 | $854 | $427 |
 | 9–12 | $2,667 | $2,132 | $1,599 | $1,066 | $533 |
 
-Full payment saves 5% **after all aid**. Monthly plans support 9, 10, or 12 installments; the last installment absorbs remaining cents. Dates follow the chosen start day, clamped to the last day of shorter months. Net tuition cannot be negative; excess aid produces a review warning. There are no added registration fees or inferred penalties.
+Full payment saves 5% **after all aid**. Monthly plans support 9, 10, or 12 installments. Twice-yearly (semesterly) plans split net tuition into two payments, on the selected first payment date and six months later, without the full-payment discount. The last installment absorbs remaining cents. Dates follow the chosen start day, clamped to the last day of shorter months. Net tuition cannot be negative; excess aid produces a review warning. There are no added registration fees or inferred penalties.
 
 Defaults are editable per school-year record. The first release exposes 2027–28. A finalized plan stores a complete snapshot of family, rates, calculations, and schedule; later changes do not affect it. Preview is marked draft. Finalized plans have create-only Firestore permissions and cannot be changed or deleted by the browser. Private notes are excluded from printed plans; family-facing notes and payment method are included.
 

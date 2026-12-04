@@ -189,8 +189,8 @@
   }
   function schedule(total, count, start) {
     amount(total);
-    if (![1, 9, 10, 12].includes(count))
-      throw Error("Choose full pay, 9, 10, or 12 months.");
+    if (![1, 2, 9, 10, 12].includes(count))
+      throw Error("Choose full pay, twice a year, or 9, 10, or 12 months.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start))
       throw Error("Choose the first payment date.");
     const date = new Date(start + "T12:00:00Z");
@@ -200,9 +200,11 @@
       m = date.getUTCMonth(),
       day = date.getUTCDate(),
       base = Math.floor(total / count);
+    const interval = count === 2 ? 6 : 1;
     return Array.from({ length: count }, (_, i) => {
-      const last = new Date(Date.UTC(y, m + i + 1, 0)).getUTCDate();
-      const due = new Date(Date.UTC(y, m + i, Math.min(day, last)))
+      const month = m + i * interval;
+      const last = new Date(Date.UTC(y, month + 1, 0)).getUTCDate();
+      const due = new Date(Date.UTC(y, month, Math.min(day, last)))
         .toISOString()
         .slice(0, 10);
       return {
@@ -319,11 +321,16 @@
       if (r.How) family.paymentMethod = r.How;
       if (r.Choice) {
         const m = r.Choice.match(/(9|10|12)\s*Month/i);
-        family.months = m
-          ? Number(m[1])
-          : /prepay|full|5%/i.test(r.Choice)
-            ? 1
-            : 12;
+        family.months =
+          /semester|semi[ -]?annual|twice\s*(a|per)?\s*year|\b2\s*payments\b/i.test(
+            r.Choice,
+          )
+            ? 2
+            : m
+              ? Number(m[1])
+              : /prepay|full|5%/i.test(r.Choice)
+                ? 1
+                : 12;
       }
       const notes = [
         r["Date Confirmed"] && "Prior confirmation: " + r["Date Confirmed"],
