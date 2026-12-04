@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>MCA Tuition | The Desk</title>
+    <link rel="stylesheet" href="tuition.css" />
+  </head>
+  <body>
+    <section id="gate" class="gate">
+      <span class="eyebrow">THE DESK / PRIVATE WORKSPACE</span>
+      <h1>A clearer picture<br />of tuition.</h1>
+      <p id="gate-message" role="status">Checking your account…</p>
+      <button id="sign-in" hidden>Sign in with Google</button
+      ><button id="switch-account" class="secondary" hidden>
+        Use another account</button
+      ><a href="workroom-control.html">Return to The Desk</a>
+    </section>
+    <div id="app" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="tuition.html"
+          ><span class="monogram">M</span
+          ><span>MCA <strong>Tuition</strong></span></a
+        >
+        <p class="sidebar-caption">A place for every family.</p>
+        <nav aria-label="Tuition sections">
+          <button data-view="families" aria-current="page">
+            Families <span>01</span></button
+          ><button data-view="scholarships">Scholarships <span>02</span></button
+          ><button data-view="import">Import spreadsheet <span>03</span></button
+          ><button data-view="settings">
+            Rates &amp; partners <span>04</span>
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="private-label">Private to your account</span
+          ><a href="workroom-control.html">The Desk</a
+          ><button id="sign-out">Sign out</button>
+        </div>
+      </aside>
+      <main>
+        <header class="topbar">
+          <div>
+            <span class="eyebrow">MCA / TUITION PLANNING</span>
+            <h1 id="page-title">Families</h1>
+          </div>
+          <div class="header-actions">
+            <label class="year-label"
+              >School year<select id="school-year">
+                <option value="2027-28">2027–28</option>
+              </select></label
+            ><button id="new-family">＋ New family</button>
+          </div>
+        </header>
+        <p id="notice" role="status" aria-live="polite"></p>
+        <div id="content"></div>
+      </main>
+    </div>
+    <dialog id="preview" aria-labelledby="preview-title">
+      <div class="preview-actions">
+        <h2 id="preview-title">Family payment plan</h2>
+        <button id="print">Print / Save PDF</button
+        ><button id="close-preview" class="secondary">Close</button>
+      </div>
+      <article id="print-document"></article>
+    </dialog>
+    <script src="js/tuition/model.js"></script>
+    <script type="module" src="js/tuition/app.js"></script>
+  </body>
+</html>

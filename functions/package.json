@@ -8,6 +8,9 @@
   },
   "scripts": {
     "lint": "node --check index.js",
+    "test:tuition": "node --test test/tuition-model.test.js",
+    "test:tuition:browser": "node test/tuition-browser.cjs",
+    "test:tuition:rules": "firebase emulators:exec --project demo-tuition --config ../firebase.json --only firestore \"node --test test/tuition-rules.emulator.js\"",
     "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore \"node --test test/firestore-rules.test.js\"",
     "test:business": "node --test test/business-*.test.js",
     "test:business:rules": "firebase emulators:exec --project demo-business --config ../firebase.json --only firestore,storage \"node --test test/business-rules.emulator.js\"",
