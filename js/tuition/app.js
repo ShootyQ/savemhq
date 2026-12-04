@@ -1,4 +1,4 @@
-import * as API from "./api.js?v=semester-payments-1";
+import * as API from "./api.js?v=print-all-1";
 import {
   onAuthStateChanged,
   GoogleAuthProvider,
@@ -135,7 +135,7 @@ function renderFamilies() {
       )
       .join(
         "",
-      )}</div><section class="panel"><div class="section-head"><h2>Your families</h2><span class="pill">${e(state.config.year)}</span></div><div class="filters"><label>Find a family or student<input id="family-search" placeholder="Search names…" value="${e(state.query)}"></label><label>Grade<select id="grade-filter"><option value="">All grades</option>${M.GRADES.map((g) => `<option ${g === state.grade ? "selected" : ""}>${g}</option>`).join("")}</select></label></div><div id="family-results"></div></section>`;
+      )}</div><section class="panel"><div class="section-head"><h2>Your families</h2><div class="actions"><span class="pill">${e(state.config.year)}</span>${btn("Print all families", `data-print-all ${state.families.length ? "" : "disabled"}`)}</div></div><div class="filters"><label>Find a family or student<input id="family-search" placeholder="Search names…" value="${e(state.query)}"></label><label>Grade<select id="grade-filter"><option value="">All grades</option>${M.GRADES.map((g) => `<option ${g === state.grade ? "selected" : ""}>${g}</option>`).join("")}</select></label></div><div id="family-results"></div></section>`;
   familyResults();
 }
 function familyResults() {
@@ -308,28 +308,68 @@ async function saveFamily() {
     state.config.year + " · Saved family";
   notice("Family saved.");
 }
-function preview(plan, id = "") {
+function documentMarkup(plan, id = "") {
   const { family: f, result: r, settings: c, installments } = plan;
-  $("#print-document").innerHTML =
-    `<div class="doc-head"><div><span class="eyebrow">${e(c.schoolName)} / ${e(plan.year)}</span><h1>Family payment plan</h1><p>${e(c.contact).replace(/\n/g, "<br>")}</p></div><div><strong>${e(f.name)} family</strong><br>${e(f.parents)}<br>${e(f.email)}<br>${e(f.phone)}</div></div><p>${id ? "Finalized plan · " + e(id) : "DRAFT · Not yet finalized"}</p>${Array.from(
-      { length: Math.ceil(r.students.length / 3) },
-      (_, i) => {
-        const students = r.students.slice(i * 3, i * 3 + 3);
-        return `<div class="table-wrap"><table><thead><tr><th>Tuition / aid</th>${students.map((s) => `<th class="number">${e(s.name)}<br>Grade ${e(s.grade)}</th>`).join("")}</tr></thead><tbody><tr><td>Annual tuition</td>${students.map((s) => `<td class="number">${M.money(s.tuition)}</td>`).join("")}</tr>${M.KEYS.filter(
-          (k) => students.some((s) => s.deductions[k]),
+  return `<div class="doc-head"><div><span class="eyebrow">${e(c.schoolName)} / ${e(plan.year)}</span><h1>Family payment plan</h1><p>${e(c.contact).replace(/\n/g, "<br>")}</p></div><div><strong>${e(f.name)} family</strong><br>${e(f.parents)}<br>${e(f.email)}<br>${e(f.phone)}</div></div><p>${id ? "Finalized plan · " + e(id) : "DRAFT · Not yet finalized"}</p>${Array.from(
+    { length: Math.ceil(r.students.length / 3) },
+    (_, i) => {
+      const students = r.students.slice(i * 3, i * 3 + 3);
+      return `<div class="table-wrap"><table><thead><tr><th>Tuition / aid</th>${students.map((s) => `<th class="number">${e(s.name)}<br>Grade ${e(s.grade)}</th>`).join("")}</tr></thead><tbody><tr><td>Annual tuition</td>${students.map((s) => `<td class="number">${M.money(s.tuition)}</td>`).join("")}</tr>${M.KEYS.filter(
+        (k) => students.some((s) => s.deductions[k]),
+      )
+        .map(
+          (k) =>
+            `<tr><td>${e(labels[k])}</td>${students.map((s) => `<td class="number">−${M.money(s.deductions[k])}${k === "worthy" && s.deductions[k] ? "<br><small>" + s.worthyLabel + " · " + s.worthyPayer + "</small>" : ""}</td>`).join("")}</tr>`,
         )
-          .map(
-            (k) =>
-              `<tr><td>${e(labels[k])}</td>${students.map((s) => `<td class="number">−${M.money(s.deductions[k])}${k === "worthy" && s.deductions[k] ? "<br><small>" + s.worthyLabel + " · " + s.worthyPayer + "</small>" : ""}</td>`).join("")}</tr>`,
-          )
-          .join(
-            "",
-          )}<tr><td><strong>Net tuition after aid</strong></td>${students.map((s) => `<td class="number"><strong>${M.money(s.net)}</strong></td>`).join("")}</tr></tbody></table></div>`;
-      },
-    ).join(
-      "",
-    )}<div class="doc-total">Family tuition after aid: <strong>${M.money(r.net)}</strong>${installments.length === 1 ? `<br>Full-payment savings (${c.prepayPercent}%): −${M.money(r.savings)}<br>Amount due: <strong>${M.money(plan.total)}</strong>` : ""}</div><p>Payment method: ${e(f.paymentMethod || "To be arranged")}</p><h2>${installments.length === 1 ? "Full payment" : installments.length === 2 ? "Twice-yearly (semester) payment schedule" : installments.length + "-month payment schedule"}</h2><table><thead><tr><th>Payment</th><th>Due date</th><th class="number">Amount</th></tr></thead><tbody>${installments.map((p, i) => `<tr><td>${i + 1}</td><td>${e(p.due)}</td><td class="number">${M.money(p.amount)}</td></tr>`).join("")}</tbody></table><p><strong>Total scheduled: ${M.money(plan.total)}</strong></p><p>${e(c.instructions).replace(/\n/g, "<br>")}</p><p>${e(f.agreementNotes || "").replace(/\n/g, "<br>")}</p><div class="signatures"><span>Parent / guardian signature · Date</span><span>School representative · Date</span></div>`;
+        .join(
+          "",
+        )}<tr><td><strong>Net tuition after aid</strong></td>${students.map((s) => `<td class="number"><strong>${M.money(s.net)}</strong></td>`).join("")}</tr></tbody></table></div>`;
+    },
+  ).join(
+    "",
+  )}<div class="doc-total">Family tuition after aid: <strong>${M.money(r.net)}</strong>${installments.length === 1 ? `<br>Full-payment savings (${c.prepayPercent}%): −${M.money(r.savings)}<br>Amount due: <strong>${M.money(plan.total)}</strong>` : ""}</div><p>Payment method: ${e(f.paymentMethod || "To be arranged")}</p><h2>${installments.length === 1 ? "Full payment" : installments.length === 2 ? "Twice-yearly (semester) payment schedule" : installments.length + "-month payment schedule"}</h2><table><thead><tr><th>Payment</th><th>Due date</th><th class="number">Amount</th></tr></thead><tbody>${installments.map((p, i) => `<tr><td>${i + 1}</td><td>${e(p.due)}</td><td class="number">${M.money(p.amount)}</td></tr>`).join("")}</tbody></table><p><strong>Total scheduled: ${M.money(plan.total)}</strong></p><p>${e(c.instructions).replace(/\n/g, "<br>")}</p><p>${e(f.agreementNotes || "").replace(/\n/g, "<br>")}</p><div class="signatures"><span>Parent / guardian signature · Date</span><span>School representative · Date</span></div>`;
+}
+function showPreview(markup, title) {
+  $("#preview-title").textContent = title;
+  $("#print-document").innerHTML = markup;
   $("#preview").showModal();
+}
+function preview(plan, id = "") {
+  showPreview(
+    `<section class="family-plan">${documentMarkup(plan, id)}</section>`,
+    "Family payment plan",
+  );
+}
+async function previewAllFamilies() {
+  const epoch = state.epoch;
+  await reload();
+  if (!state.allowed || epoch !== state.epoch) return;
+  if (!state.families.length)
+    throw Error("Add a family before printing payment plans.");
+  const errors = [],
+    plans = [];
+  for (const family of [...state.families].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    try {
+      plans.push(M.plan(family, state.config));
+    } catch (error) {
+      errors.push(family.name + ": " + error.message);
+    }
+  }
+  if (errors.length)
+    throw Error(
+      "Some families need attention before printing: " + errors.join("; "),
+    );
+  showPreview(
+    plans
+      .map(
+        (plan) =>
+          `<section class="family-plan">${documentMarkup(plan)}</section>`,
+      )
+      .join(""),
+    `All families · ${plans.length} payment plans · ${state.config.year}`,
+  );
 }
 function renderSettings() {
   const c = state.config;
@@ -449,6 +489,13 @@ async function handleClick(event) {
       state.family.students.unshift(s);
       state.dirty = true;
       renderEditor();
+      return;
+    }
+    if (d.printAll !== undefined) {
+      state.busy = true;
+      $("#content").inert = true;
+      button.disabled = true;
+      await previewAllFamilies();
       return;
     }
     if (d.preview !== undefined) {

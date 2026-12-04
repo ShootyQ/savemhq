@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
     <title>MCA Tuition | The Desk</title>
-    <link rel="stylesheet" href="tuition.css" />
+    <link rel="stylesheet" href="tuition.css?v=print-all-1" />
   </head>
   <body>
     <section id="gate" class="gate">
@@ -63,9 +63,15 @@
         <button id="print">Print / Save PDF</button
         ><button id="close-preview" class="secondary">Close</button>
       </div>
+      <p class="print-help">
+        Printing tip: turn off <strong>Headers and footers</strong> in your
+        browser’s print settings to remove the webpage title, date, and address.
+        Print all families uses current saved details for this school year; each
+        family starts on a new page. Draft previews do not finalize plans.
+      </p>
       <article id="print-document"></article>
     </dialog>
-    <script src="js/tuition/model.js?v=semester-payments-1"></script>
-    <script type="module" src="js/tuition/app.js?v=semester-payments-1"></script>
+    <script src="js/tuition/model.js?v=print-all-1"></script>
+    <script type="module" src="js/tuition/app.js?v=print-all-1"></script>
   </body>
 </html>

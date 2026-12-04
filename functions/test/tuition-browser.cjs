@@ -5,6 +5,7 @@ const { chromium } = require("playwright"),
   assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
 const stub = `export const auth={};const families=[{id:'legacy',version:1,name:'Legacy Example',source:'CSV import',months:12,startDate:'2027-07-01',students:[{name:'Legacy Student',grade:'8',years:5,sda:true,mtka:true,conference:false,partnerId:'',tier:'',scholarship:0,overrides:{tuition:865300,subsidy:80000,sda:34600,mtka:100000,loyalty:0},overrideReason:'Old import'}]}],history=[];let config=null;export const session=u=>u?.email==='andrewpcarlson85@gmail.com'&&u.emailVerified;
+window.addInvalidFamily=()=>families.push({id:'invalid',version:1,name:'Invalid Example',months:12,startDate:'2027-07-01',students:[]});
 export const load=async()=>({config:config?{data:config,version:1}:null,families:families.map(f=>({id:f.id,version:f.version,data:structuredClone(f)}))});
 export const saveFamily=async(f)=>{if(window.failSave)throw Error('Simulated save failure');const old=families.find(x=>x.id===f.id),v=(old?.version||0)+1,data=structuredClone({...f,version:v});if(old)families.splice(families.indexOf(old),1,data);else families.push(data);return v;};
 export const saveSettings=async(c)=>{config=structuredClone(c);return 1;};export const plans=async id=>history.filter(p=>p.familyId===id);
@@ -244,6 +245,53 @@ const auth = (email = "andrewpcarlson85@gmail.com", verified = true) =>
     await page.locator("#save-family").click();
     await saved();
     await page.locator("[data-back]").click();
+    await page.locator("[data-print-all]").click();
+    await page.locator("#preview").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#print-document .family-plan").count(), 3);
+    assert.deepEqual(
+      await page
+        .locator(
+          "#print-document .family-plan .doc-head > div:last-child strong",
+        )
+        .allTextContents(),
+      [
+        "Example Family family",
+        "Import Example family",
+        "Legacy Example family",
+      ],
+    );
+    const bulk = await page.locator("#print-document").innerText();
+    assert.ok(!bulk.includes("PRIVATE NOTE"));
+    assert.ok(bulk.includes("Twice-yearly (semester) payment schedule"));
+    assert.ok(bulk.includes("DRAFT"));
+    assert.ok(
+      (await page.locator(".print-help").innerText()).includes(
+        "Headers and footers",
+      ),
+    );
+    await page.pdf({
+      path: "/tmp/mca-all-families.pdf",
+      format: "Letter",
+      printBackground: true,
+      displayHeaderFooter: false,
+    });
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.locator(".print-help").isVisible(), false);
+    assert.equal(await page.locator(".preview-actions").isVisible(), false);
+    const breaks = await page
+      .locator("#print-document .family-plan")
+      .evaluateAll((nodes) =>
+        nodes.slice(1).map((node) => getComputedStyle(node).breakBefore),
+      );
+    assert.deepEqual(breaks, ["page", "page"]);
+    await page.emulateMedia({ media: "screen" });
+    await page.locator("#close-preview").click();
+    await page.evaluate(() => window.addInvalidFamily());
+    await page.locator("[data-print-all]").click();
+    await page.waitForFunction(() =>
+      document.querySelector("#notice").textContent.includes("Invalid Example"),
+    );
+    assert.equal(await page.locator("#preview").isVisible(), false);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
       path: "/tmp/mca-families-mobile.png",
