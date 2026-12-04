@@ -41,6 +41,12 @@ Preview flags nonmatching totals, nonstandard loyalty amounts, and possible dupl
 
 The supplied CSV was locally checked: 58 families and 84 student rows, one skipped summary row, and one family whose stated total differs from its visible student deductions. No names or financial records from it are committed.
 
+## Printing all families
+
+The Families page has a Print all families button. It reloads the current school year's saved families and rates, sorts by family name, and previews every family, regardless of the search/grade filters. All plans use the saved payment selections and start dates; each family starts on a new printed page. Invalid records block the batch with family-specific errors rather than silently omitting families. This is a draft print preview and does not write data or finalize plans. Existing finalized plans can still be printed individually from history.
+
+Browser-generated title, URL, date, and page-number headers/footers are controlled by the browser. Turn off Headers and footers in the print dialog (usually under More settings). The app shows this tip in the preview toolbar and excludes it from printed documents.
+
 ## Data and authorization
 
 Records live in `tuitionWorkspaces/{ownerUid}/settings/{year}`, `families/{id}`, and `plans/{id}`. Both the UI and Firestore require the existing legacy Desk owner email; Firestore also requires a verified email and matching owner UID. Other Desk users, shared team members, signed-out sessions, and unverified accounts are denied. Family and settings saves use revision-checked transactions; an out-of-date edit is rejected. The app does not write localStorage or enable persistent Firebase caching for tuition. It clears rendered records and print documents on sign-out. No tuition collection is added to shared views or AI/context sources.

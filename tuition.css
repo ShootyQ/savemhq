@@ -744,3 +744,28 @@ dialog::backdrop {
     margin-top: 22px;
   }
 }
+
+.print-help {
+  padding: 0 24px 14px;
+  margin: 0;
+  background: #eaf0f2;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.family-plan + .family-plan {
+  border-top: 1px solid var(--line);
+  margin-top: 40px;
+  padding-top: 40px;
+}
+@media print {
+  .print-help {
+    display: none !important;
+  }
+  .family-plan + .family-plan {
+    break-before: page;
+    page-break-before: always;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+}
