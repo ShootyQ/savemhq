@@ -91,3 +91,8 @@ npx --prefix functions firebase deploy --project savemhq --only "functions:busin
 ```
 
 No new Firestore or Storage rules are required for these additions. After deployment, use **Sync Desk actions now** once for existing business records. The Functions deploy creates Firestore/Eventarc triggers; deployment permissions must include the required Eventarc roles. Live deployment remains a separate action.
+
+
+## Linked accounting workspace
+
+`accounting.html` provides separate bookkeeping for the same approved business owner: chart of accounts, bank/card registers, vendors, standalone sales/purchases, CSV review, reconciliation, and cash/accrual reporting. Shared customers and active-book source postings are described in [Accounting deployment and operating guide](accounting.md). Deploy the accounting callable, updated business callable and Firestore rules before publishing the new links. Existing books are not activated or imported automatically.

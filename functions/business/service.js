@@ -1,6 +1,7 @@
 'use strict';
 const F = require('./finance');
 const { paymentProvider } = require('./payments');
+const { syncPortal } = require('../accounting/bridge');
 const crypto = require('node:crypto');
 const COLLECTIONS = new Set(['clients', 'estimates', 'jobs', 'visits', 'workers', 'timeEntries', 'expenses', 'changes', 'invoices', 'payments', 'activity', 'templates', 'photos', 'opportunities']);
 const fail = message => { throw new Error(message); };
@@ -38,8 +39,8 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
       const settingsRef = root.collection('settings').doc('profile');
       const settingsSnap = await tx.get(settingsRef);
       const settings = { ...defaultSettings(), ...settingsSnap.data() };
-      const writes = [];
-      const put = (ref, data) => writes.push(() => tx.set(ref, data));
+      const writes = [], pending = new Map();
+      const put = (ref, data) => { pending.set(ref.path, data); writes.push(() => tx.set(ref, data)); };
       const get = async (collection, key, optional = false) => {
         const ref = root.collection(collection).doc(id(key)); const snap = await tx.get(ref);
         if (!snap.exists && !optional) fail(`${collection} record not found`);
@@ -146,7 +147,7 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
               allocations.push({ jobId: job?.id || '', clientId: job?.clientId || client?.id || '', amountCents: amount(a.amountCents) });
             }
             if (!settings.categories.includes(p.category)) fail('Choose a configured expense category');
-            data = F.expense({ merchant: text(p.merchant, 160), date: date(p.date), amountCents: amount(p.amountCents), category: p.category, notes: text(p.notes), receiptPath: image(p.receiptPath, uid), allocations, voided: false });
+            data = F.expense({ merchant: text(p.merchant, 160), bankAccountId:text(p.bankAccountId||old?.bankAccountId||'',100), date: date(p.date), amountCents: amount(p.amountCents), category: p.category, notes: text(p.notes), receiptPath: image(p.receiptPath, uid), allocations, voided: false });
             break;
           }
           case 'changes': {
@@ -272,6 +273,8 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
         put(record.ref, { ...record.data, voided: true, voidReason: text(p.reason), updatedAt: now });
         event(`${input.collection} entry voided`, record.data.clientId, record.data.jobId, input.id);
       } else fail('Unsupported action');
+      const accounting = !simpleBilling ? await syncPortal(db,tx,uid,input,pending,now,settings.timezone) : null;
+      await accounting?.flush();
       writes.forEach(write => write());
       tx.set(requestRef, { fingerprint, result, createdAt: now });
       return result;

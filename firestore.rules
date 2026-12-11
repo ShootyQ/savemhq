@@ -56,6 +56,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/loginApprovals/$(ownerUid)).data.status == "approved"
         && get(/databases/$(database)/documents/loginApprovals/$(ownerUid)).data.accessSections.hasAny(["business"]);
     }
+    // All accounting writes are validated by accountingCommand / businessCommand.
+    match /accountingBooks/{ownerUid}/{collection}/{recordId} {
+      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "accounts", "vendors", "vendorCredits", "documents", "settlements", "deposits", "journals", "journalStatus", "transactions", "statementRows", "bankMatches", "reconciliations", "activity"];
+      allow write: if false;
+    }
     match /businesses/{ownerUid}/{collection}/{recordId} {
       allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "clients", "estimates", "jobs", "visits", "workers", "timeEntries", "expenses", "changes", "invoices", "payments", "activity", "templates", "photos", "opportunities"];
       allow write: if false;

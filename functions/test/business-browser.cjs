@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
    if(req.url==='/_test/record')result=db.read(`businesses/owner/${p.type}/${p.id}`)||null;
    res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return;
   }
-  if(req.url==='/js/business/api.js'){res.setHeader('Content-Type','text/javascript');res.end(api);return;}
+  if(new URL(req.url,'http://test').pathname==='/js/business/api.js'){res.setHeader('Content-Type','text/javascript');res.end(api);return;}
   const file=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);if(!file.startsWith(root+path.sep))throw Error('Invalid path');
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/octet-stream');res.end(fs.readFileSync(file));
  }catch(error){res.statusCode=400;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:error.message}));}

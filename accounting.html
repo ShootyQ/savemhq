@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Accounting | SavemHQ</title>
+    <link rel="stylesheet" href="business.css" />
+    <link rel="stylesheet" href="accounting.css" />
+  </head>
+  <body class="business-portal accounting-portal">
+    <section id="gate" class="gate">
+      <p class="eyebrow">SavemHQ · Private business books</p>
+      <h1>The work you do.<br />The money behind it.</h1>
+      <p id="gate-message" role="status">Checking access…</p>
+      <button id="sign-in" hidden>Sign in with Google</button
+      ><button id="switch-account" class="secondary" hidden>
+        Use another account</button
+      ><a href="business.html">Handyman portal</a>
+    </section>
+    <div id="app" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="accounting.html"
+          ><span class="brand-mark">A<span> / </span></span
+          ><strong>Accounting</strong></a
+        >
+        <p class="eyebrow" id="business-label">Your business books</p>
+        <nav id="navigation" aria-label="Accounting sections"></nav>
+        <footer>
+          <a href="business.html">Handyman portal</a
+          ><a href="workroom-control.html">The Desk</a
+          ><button id="sign-out" class="quiet">Sign out</button>
+        </footer>
+      </aside>
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">A clear view of your books</p>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="quick-actions">
+            <button data-new="bank">Record transaction</button
+            ><button data-new="invoice" class="secondary">New invoice</button>
+          </div>
+        </header>
+        <p id="notice" role="status" aria-live="polite"></p>
+        <div id="content"></div>
+      </main>
+    </div>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <header>
+        <div>
+          <p class="eyebrow">Accounting</p>
+          <h2 id="editor-title"></h2>
+        </div>
+        <button id="close-editor" class="quiet" aria-label="Close editor">
+          ✕
+        </button>
+      </header>
+      <form id="editor-form">
+        <div id="editor-fields" class="fields"></div>
+        <p id="form-status" role="status" aria-live="polite"></p>
+        <footer>
+          <button type="button" id="cancel-editor" class="secondary">
+            Cancel</button
+          ><button type="submit" id="save-record">Save</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="preview" aria-label="Accounting document preview">
+      <div class="preview-actions">
+        <span>Business document · Private notes excluded</span
+        ><button id="print-document">Print / Save PDF</button
+        ><button id="close-preview" class="secondary">Close</button>
+      </div>
+      <article id="document" class="client-document"></article>
+    </dialog>
+    <script src="js/accounting/model.js?v=books-1"></script>
+    <script type="module" src="js/accounting/app.js?v=books-1"></script>
+  </body>
+</html>

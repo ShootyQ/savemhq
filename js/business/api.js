@@ -59,3 +59,11 @@ export const watchAccess = (uid, callback) => onSnapshot(doc(db, 'loginApprovals
 }, () => callback(false));
 
 export const syncDesk = async () => (await httpsCallable(functions, 'businessSyncDesk')({})).data;
+
+export async function accountingOptions() {
+  const snap=await getDoc(doc(db,'accountingBooks',auth.currentUser.uid,'settings','profile'));
+  if(!snap.exists()||!snap.data().active)return null;
+  const accounts=await getDocs(collection(db,'accountingBooks',auth.currentUser.uid,'accounts'));
+  const vendors=await getDocs(collection(db,'accountingBooks',auth.currentUser.uid,'vendors'));
+  return {settings:snap.data(),accounts:accounts.docs.map(d=>({...d.data(),id:d.id})).filter(a=>a.bank&&!a.archived),vendors:vendors.docs.map(d=>({...d.data(),id:d.id})).filter(v=>!v.archived)};
+}
