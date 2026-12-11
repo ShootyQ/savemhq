@@ -1,4 +1,4 @@
-import { imageBlob } from './api.js';
+import { imageBlob } from './api.js?v=accounting-1';
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((cents || 0) / 100);
 let logoUrl;

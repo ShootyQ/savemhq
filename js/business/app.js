@@ -1,5 +1,5 @@
-import * as API from './api.js';
-import { escape as e, money, preview } from './documents.js';
+import * as API from './api.js?v=accounting-1';
+import { escape as e, money, preview } from './documents.js?v=accounting-1';
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 const F = window.BusinessFinance;
 const $ = selector => document.querySelector(selector);
@@ -156,6 +156,8 @@ async function edit(type, record = {}, options = {}) {
   // Fetch the related choices needed by quick-add without subscribing to hidden views.
   const needs = ['clients', 'jobs', 'workers', 'templates'];
   try { await Promise.all(needs.filter(k => !state.data[k]).map(async k => { state.data[k] = await API.list(k); })); } catch (err) { notice(err.message, true); return; }
+  let accounting;
+  if(['expenses','payments'].includes(type)&&API.accountingOptions){try{accounting=await API.accountingOptions();}catch(err){notice('Unable to load the accounting payment accounts: '+err.message,true);return;}}
   const v = { ...record, ...options };
   const id = options.newRevision ? null : record.id;
   state.form = { type, id, original: v, requestId: crypto.randomUUID(), lastInput: '', uploaded: {} };
@@ -176,6 +178,8 @@ async function edit(type, record = {}, options = {}) {
   if (type === 'decision') fields.push(select('status','Decision',[['accepted','Accepted'],['declined','Declined'],['expired','Expired']]), input('date','Decision date',day(),'date','required'), area('note','How was the decision received?'), fileInput('evidence','Evidence image (optional)'));
   if (type === 'approval') fields.push(input('date','Approval date',day(),'date','required'), area('note','How did the customer approve?'), fileInput('evidence','Approval evidence (optional)'));
   if (type === 'invoice') fields.push(input('date','Invoice date',day(),'date','required'), input('dueDate','Due date',day(),'date','required'), area('terms','Client-visible terms',v.document?.terms || state.settings.terms), ...(v.invoiceId ? [area('reason','Reason for replacing the existing invoice')] : []));
+  if(accounting&&type==='expenses')fields.push(select('vendorId','Accounting vendor',[['','No linked vendor'],...(accounting.vendors||[]).map(vendor=>[vendor.id,vendor.name])],v.vendorId||'',false));
+  if(accounting)fields.push(select('bankAccountId','Accounting bank / cash / credit card',accounting.accounts.map(a=>[a.id,a.name]),v.bankAccountId||accounting.settings.bankAccountId),'<p class="help wide">Posts the actual payment to Accounting. Job-cost allowances remain separate.</p>');
   $('#editor-fields').innerHTML = `<div class="fields">${fields.join('')}</div>${type === 'estimates' ? `<section id="scope-lines">${(v.lines || [{}]).map(l => lineFields(l)).join('')}</section><div class="actions">${btn('Add scope item','data-add-line')}${select('templateChoice','Add saved item',[['','Choose a reusable item'],...active('templates').map(t => [t.id,t.description])],'',false)}${btn('Copy saved item','data-add-template')}</div><div id="estimate-live"></div><p class="help">Markup = profit ÷ cost. Margin = profit ÷ revenue. Blank selling price uses suggested markup; an entered price overrides it.</p>` : ''}${type === 'templates' ? lineFields(v,true) + check('archived','Archive template',v.archived) : ''}${type === 'expenses' ? `<h3>Allocate this purchase</h3><p class="help">Leave empty to sort later. Add allocations for multiple jobs, customer-only costs, or business overhead. Amounts must match the receipt total.</p><div id="allocations">${(v.allocations || (v.jobId ? [{jobId:v.jobId,amountCents:v.amountCents || 0}] : [])).map(allocationFields).join('')}</div>${btn('Add allocation','data-add-allocation')}` : ''}`;
   $('#form-status').textContent = ''; $('#form-status').className = '';
   $('#save-record').disabled = false;

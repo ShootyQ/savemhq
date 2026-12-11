@@ -1,0 +1,218 @@
+.accounting-portal .brand-mark {
+  background: #1d6056;
+}
+.accounting-portal .topbar {
+  align-items: center;
+}
+.accounting-portal .sidebar footer {
+  display: grid;
+  gap: 14px;
+}
+.accounting-portal .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+.accounting-portal .metrics > div {
+  min-width: 0;
+}
+.accounting-portal .metrics strong {
+  font-size: 1.7rem;
+}
+.accounting-portal .report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+.accounting-portal label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.accounting-portal .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.accounting-portal .wide {
+  grid-column: 1/-1;
+}
+.accounting-portal .input-table input,
+.accounting-portal .input-table select {
+  min-width: 110px;
+  width: 100%;
+}
+.accounting-portal .input-table td {
+  padding: 7px;
+}
+.accounting-portal .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.accounting-portal .check input {
+  width: 18px;
+  height: 18px;
+}
+.accounting-portal .scroll-table {
+  overflow: auto;
+}
+.accounting-portal table {
+  font-size: 0.9rem;
+  width: 100%;
+  border-collapse: collapse;
+}
+.accounting-portal th {
+  text-align: left;
+  color: #526772;
+  font-size: 0.8rem;
+}
+.accounting-portal td,
+.accounting-portal th {
+  border-bottom: 1px solid #dde5e7;
+  padding: 12px 10px;
+}
+.accounting-portal td.num,
+.accounting-portal th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.accounting-portal .account-code {
+  font-variant-numeric: tabular-nums;
+  color: #657982;
+}
+.accounting-portal .warning {
+  background: #fff5d9;
+  color: #785421;
+  border-left: 3px solid #b57e1e;
+  padding: 12px 16px;
+  margin: 15px 0;
+}
+.accounting-portal .balance-box {
+  background: #eef6f2;
+  padding: 18px;
+  border-radius: 8px;
+  margin: 15px 0;
+}
+.accounting-portal .section-head {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.accounting-portal details {
+  margin: 16px 0;
+}
+.accounting-portal summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.accounting-portal .entry-lines {
+  font-size: 0.85rem;
+  color: #536873;
+  margin-top: 7px;
+}
+.accounting-portal .accounting-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.accounting-portal .filter-bar {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.accounting-portal button {
+  min-height: 40px;
+}
+.accounting-portal #notice:empty {
+  display: none;
+}
+.accounting-portal .audit {
+  max-height: 420px;
+  overflow: auto;
+}
+.accounting-portal .help {
+  font-size: 0.88rem;
+}
+.accounting-portal .gate > a {
+  display: block;
+  margin-top: 20px;
+}
+@media (max-width: 1000px) {
+  .accounting-portal .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .accounting-portal .accounting-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .accounting-portal .fields {
+    grid-template-columns: 1fr;
+  }
+  .accounting-portal .report-controls > * {
+    width: 100%;
+  }
+  .accounting-portal .topbar {
+    align-items: start;
+  }
+  .accounting-portal .quick-actions {
+    flex-wrap: wrap;
+  }
+  .accounting-portal .metrics strong {
+    font-size: 1.3rem;
+  }
+  .accounting-portal .metrics > div {
+    padding: 14px;
+  }
+  .accounting-portal .filter-bar > * {
+    max-width: 100%;
+  }
+}
+@media print {
+  .accounting-portal .preview-actions {
+    display: none !important;
+  }
+  .accounting-portal .client-document {
+    font-size: 11px;
+  }
+}
+
+.accounting-portal .row strong,
+.accounting-portal .row small,
+.accounting-portal td strong,
+.accounting-portal td small {
+  display: block;
+}
+.accounting-portal #content > .panel + .panel,
+.accounting-portal #content > .accounting-grid + .panel {
+  margin-top: 20px;
+}
+.accounting-portal .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.accounting-portal .brand-mark {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.accounting-portal .brand strong {
+  font-size: 1rem;
+}
+@media (max-width: 700px) {
+  .accounting-portal .sidebar nav {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .accounting-portal .sidebar nav button {
+    font-size: 0.88rem;
+    padding: 9px 11px;
+  }
+}
