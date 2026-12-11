@@ -296,6 +296,9 @@ test("deposits remain liabilities, apply once, and retain receipt-date cash repo
     reason: "Unused advance",
   });
   assert.equal(f.read("deposits", "deposit").remainingCents, 0);
+  const returned = f.rows("journals").find(j => j.kind === "deposit-refund");
+  assert.ok(returned.lines.some(l =>
+    l.accountId === "deposits" && l.contactId === "customer" && l.documentId === "deposit"));
   balanced(f);
 });
 test("bank fees, owner activity, loans, sales tax and transfers classify correctly", async () => {

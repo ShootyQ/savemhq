@@ -81,3 +81,25 @@ XDG_CONFIG_HOME=/tmp/mca-firebase-config FIREBASE_EMULATORS_PATH=/tmp/mca-emulat
 ```
 
 The pilot should confirm actual Google sign-in, one real statement reconciliation, printed documents, and agreement with the owner's existing books. Check Firebase Function logs during the pilot. For rollback, keep the prior frontend/backend revisions. Do not delete accounting history or enable older unlinked financial writers after activating these books; hide the workspace or revoke access while preparing a compatible rollback.
+
+## Customer and Vendor Centers
+
+Customers and Vendors replace the combined Contacts directory. Search by name/email/phone, filter active or archived contacts and outstanding/overdue/credit balances, then open an individual account. Direct URLs use `accounting.html?view=Customers&record=<customerId>` or `?view=Vendors&record=<vendorId>` and resolve only within the authorized owner's loaded records; the old `view=Contacts` URL opens Customers. Browser back/forward and reload preserve the selected account. Contacts with matching names remain separate by ID. A vendor linked to a customer has a reciprocal account link; receivables and payables remain separate.
+
+Account summaries use current stored document balances and unused funds, independent of history filters. Histories show invoices/bills, payments, deposit/credit applications, refunds and corrections; vendor histories also show bank purchases and their reversals. A receipt and its later application are separate labeled events, not two receipts. Source portal purchases have a separate reference list and never contribute a second time to balances. Before-cutoff closed portal history stays in the portal; reviewed opening items appear with their opening label.
+
+From a customer, New invoice offers a standalone invoice prefilled for that customer or a link to an existing eligible handyman job's invoicing workflow. Existing job invoices are reviewed/replaced in that workflow. Vendor bill/purchase and customer deposit forms also prefill the selected contact. Portal-controlled payments and corrections stay in their source workflow. The handyman client file links back to the exact shared customer account; vendor source purchase links open the existing purchase editor. Editing contact details from Accounting preserves the client's portal job locations and follow-up date. Archived contacts retain history and existing-balance actions but do not offer new-document shortcuts.
+
+Print statement / Save PDF creates a customer-facing **current open-item statement** dated when generated, with outstanding invoices, payments/credits, aging and separately listed unapplied funds. The net balance deducts available funds without claiming that they are already applied. It includes no private notes or portal-only contact metadata. The statement is independent of history filters and excludes settled/void invoices. Reviewed opening invoice amounts are labeled as such; it is not a backdated statement or a complete reconstruction of pre-cutoff history. Negative net balances are labeled as credit balances. Email delivery and scheduling are not part of this release.
+
+### Center release deployment
+
+The frontend is backward-compatible with the existing accounting backend and requires no new Firestore rules, indexes or migrations. This release also adds contact/deposit references to **new deposit-refund journal lines**, without changing their amounts or posting behavior. Deploy that metadata improvement from this branch before publishing so future refunds have dated customer history:
+
+```sh
+cd functions
+npm ci
+npx firebase deploy --project savemhq --only functions:accountingCommand
+```
+
+Old refund journals did not retain enough information to recover individual customer refund dates. Their residual amounts are shown explicitly as undated earlier-refund totals, not assigned guessed dates or rewritten. Date-filtered histories exclude these undated rows with an explanation. The current balance and statement remain correct on both backend versions. No messages are sent and no historical data is modified.

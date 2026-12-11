@@ -6,6 +6,7 @@ const { chromium } = require("playwright"),
 const { Store } = require("./helpers/business-store"),
   { createService } = require("../accounting/service"),
   { createService: createBusiness } = require("../business/service");
+const Money = require("../accounting/model").money;
 const root = path.resolve(__dirname, "../.."),
   db = new Store();
 db.seed("loginApprovals/owner", {
@@ -22,7 +23,7 @@ const records = (type, shared) =>
         (shared ? "businesses" : "accountingBooks") + "/owner/" + type + "/",
       ),
     )
-    .map(([, v]) => v);
+    .map(([p, v]) => ({ ...v, id: p.split("/").at(-1) }));
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://test");
@@ -71,7 +72,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === "/js/business/api.js") {
       res.end(
-        `export const auth={currentUser:{uid:'owner'}};async function send(input){const r=await fetch('/test-command',{method:'POST',body:JSON.stringify({...input,business:true})});const v=await r.json();if(v.error)throw Error(v.error);return v.data;}export const session=async()=>true;export const command=send;export const list=async type=>(await fetch('/test-list?type='+type+'&shared=true')).json();export const record=async(type,id)=>(await list(type)).find(r=>r.id===id)||null;export const accountingOptions=async()=>{const settings=(await(await fetch('/test-list?type=settings&shared=false')).json()).find(s=>s.id==='profile');const accounts=await(await fetch('/test-list?type=accounts&shared=false')).json();return settings?.active?{settings,accounts:accounts.filter(a=>a.bank&&!a.archived)}:null;};export const watchAccess=(uid,cb)=>{queueMicrotask(()=>cb(true));return()=>{};};export const syncDesk=async()=>({});export const imageBlob=async()=>new Blob();export const upload=async()=>'';`,
+        `export const auth={currentUser:{uid:'owner'}};async function send(input){const r=await fetch('/test-command',{method:'POST',body:JSON.stringify({...input,business:true})});const v=await r.json();if(v.error)throw Error(v.error);return v.data;}export const session=async()=>true;export const command=send;export const list=async type=>(await fetch('/test-list?type='+type+'&shared=true')).json();export const record=async(type,id)=>(await list(type)).find(r=>r.id===id)||null;export const accountingOptions=async()=>{const settings=(await(await fetch('/test-list?type=settings&shared=false')).json()).find(s=>s.id==='profile');const accounts=await(await fetch('/test-list?type=accounts&shared=false')).json();const vendors=await(await fetch('/test-list?type=vendors&shared=false')).json();return settings?.active?{settings,accounts:accounts.filter(a=>a.bank&&!a.archived),vendors}:null;};export const watchAccess=(uid,cb)=>{queueMicrotask(()=>cb(true));return()=>{};};export const syncDesk=async()=>({});export const imageBlob=async()=>new Blob();export const upload=async()=>'';`,
       );
       return;
     }
@@ -124,11 +125,12 @@ const server = http.createServer(async (req, res) => {
     await fill("name", "Example Handyman Books");
     await fill("startDate", now.slice(0, 4) + "-01-01");
     await save();
-    await view("Contacts");
+    await view("Customers");
     await choose("customer");
     await fill("name", "Example Customer");
     await fill("notes", "PRIVATE CUSTOMER NOTE");
     await save();
+    await view("Vendors");
     await choose("vendor");
     await fill("name", "Example Supply");
     await fill("notes", "PRIVATE VENDOR NOTE");
@@ -402,6 +404,314 @@ const server = http.createServer(async (req, res) => {
           j.lines.some((l) => l.accountId === "cash" && l.debitCents === 1000),
       ),
     );
+    // Customer/vendor centers operate on the real posted records and portal sources.
+    const C = require("../../js/accounting/centers");
+    const centerData = () =>
+      Object.fromEntries(
+        [
+          "documents",
+          "settlements",
+          "deposits",
+          "vendorCredits",
+          "journals",
+          "journalStatus",
+          "transactions",
+          "vendors",
+        ]
+          .map((t) => [t, records(t)])
+          .concat([["clients", records("clients", true)]]),
+      );
+    const goCustomer = () =>
+      page.goto(base + "/accounting.html?view=Customers&record=" + customer);
+    const vendor = records("vendors")[0];
+    await service("owner", {
+      action: "saveVendor",
+      id: vendor.id,
+      requestId: "centers-link-vendor",
+      payload: { ...vendor, clientId: customer },
+    });
+    await portal(
+      "save",
+      { name: "Example Customer", email: "example@example.test" },
+      { collection: "clients", id: "same-name-customer" },
+    );
+    await portal(
+      "save",
+      { name: "Archived Customer", archived: true },
+      { collection: "clients", id: "archived-customer" },
+    );
+    await portal(
+      "save",
+      {
+        name: "Example Customer",
+        notes: "PRIVATE CUSTOMER NOTE",
+        locations: "Preserve job locations",
+        followUpDate: now,
+        version: records("clients", true).find((c) => c.id === customer)
+          .version,
+      },
+      { collection: "clients", id: customer },
+    );
+    // A vendor-linked portal purchase must have a single financial representation.
+    await portal(
+      "save",
+      {
+        merchant: "Portal hardware purchase",
+        date: now,
+        category: "materials",
+        amountCents: 700,
+        vendorId: vendor.id,
+        bankAccountId: "checking",
+        allocations: [],
+      },
+      { collection: "expenses", id: "center-source-purchase" },
+    );
+    await goCustomer();
+    await page.locator('[data-center-new="invoiceChoice"]').waitFor();
+    assert.equal(
+      await page.locator("#page-title").innerText(),
+      "Example Customer",
+    );
+    let account = C.account(centerData(), "customer", customer, now);
+    assert.ok(
+      (await page.locator(".metrics").innerText()).includes(
+        Money(account.summary.outstanding),
+      ),
+    );
+    assert.equal(
+      await page.locator("#center-transactions [data-void-settlement]").count(),
+      account.rows.filter(
+        (r) =>
+          (r.type === "payment" || r.type === "application") &&
+          r.status !== "corrected" &&
+          r.source !== "portal",
+      ).length,
+    );
+    await page.locator('[data-center-new="invoiceChoice"]').click();
+    await page.locator('[name="invoiceJob"]').selectOption(job);
+    assert.ok(
+      (await page.locator("#invoice-job-link").getAttribute("href")).includes(
+        encodeURIComponent(job),
+      ),
+    );
+    await page.locator("[data-standalone]").click();
+    assert.equal(
+      await page.locator('[name="contactId"]').inputValue(),
+      customer,
+    );
+    await fill("title", "Center-created invoice");
+    await fill("lineDescription", "Center service");
+    await fill("lineAmount", "12");
+    await fill("taxPercent", "0");
+    await save();
+    assert.equal(new URL(page.url()).searchParams.get("record"), customer);
+    assert.ok(
+      (await page.locator("#center-transactions").innerText()).includes(
+        "Center-created invoice",
+      ),
+    );
+    await page.locator('[data-center-new="deposit"]').click();
+    assert.equal(
+      await page.locator('[name="contactId"]').inputValue(),
+      customer,
+    );
+    await fill("amountCents", "20");
+    await save();
+    const centerDeposit = records("deposits").find(
+      (d) =>
+        d.contactId === customer && d.amountCents === 2000 && !d.creditParts,
+    );
+    await page.locator(`[data-deposit-refund="${centerDeposit.id}"]`).click();
+    await fill("amountCents", "5");
+    await fill("reason", "Customer deposit returned");
+    await save();
+    assert.ok(
+      (await page.locator("#center-transactions").innerText()).includes(
+        "Deposit / credit refund",
+      ),
+    );
+    // Filtering does not alter current account totals or duplicate receipt/application rows.
+    await page.locator('[name="centerType"]').selectOption("refund");
+    await page.locator("[data-center-filter]").click();
+    assert.equal(
+      await page.locator("#center-transactions tbody tr").count(),
+      1,
+    );
+    await page.locator("[data-center-clear]").click();
+    await page.locator("[data-customer]").click();
+    await fill("phone", "555-0101");
+    await save();
+    const preserved = records("clients", true).find((c) => c.id === customer);
+    assert.equal(preserved.locations, "Preserve job locations");
+    assert.equal(preserved.followUpDate, now);
+    // Statements have full invoice totals and unpaid funds, never private contact notes.
+    await page.locator("[data-statement]").click();
+    account = C.account(centerData(), "customer", customer, now);
+    let statement = await page.locator("#document").innerText();
+    assert.ok(
+      statement.includes(
+        "Outstanding invoices: " + Money(account.summary.outstanding),
+      ),
+    );
+    assert.ok(
+      statement.includes(
+        "Net balance after available funds: " + Money(account.summary.net),
+      ),
+    );
+    assert.ok(!statement.includes("PRIVATE"));
+    assert.ok(!statement.includes("Preserve job locations"));
+    assert.ok(statement.includes("have not yet been applied"));
+    await page.pdf({
+      path: "/tmp/accounting-customer-statement.pdf",
+      format: "Letter",
+      printBackground: true,
+    });
+    await page.locator("#close-preview").click();
+    await page.reload();
+    await page.locator("[data-statement]").waitFor();
+    await page.locator('#navigation [data-view="Customers"]').click();
+    await page.locator('[name="centerSearch"]').fill("Example Customer");
+    assert.equal(
+      await page.locator("#center-directory [data-center]").count(),
+      2,
+    );
+    await page.locator('[data-center="same-name-customer"]').click();
+    assert.ok(
+      (await page.locator("#center-transactions").innerText()).includes(
+        "No matching transactions",
+      ),
+    );
+    assert.equal(
+      await page.locator(".metrics strong").first().innerText(),
+      "$0.00",
+    );
+    await page.goBack();
+    await page.locator('[name="centerSearch"]').waitFor();
+    await page.locator('[name="centerArchived"]').selectOption("archived");
+    assert.equal(
+      await page.locator("#center-directory [data-center]").count(),
+      1,
+    );
+    await page.locator('[data-center="archived-customer"]').click();
+    assert.equal(await page.locator("[data-center-new]").count(), 0);
+    await page.goto(base + "/accounting.html?view=Vendors&record=" + vendor.id);
+    await page.locator('[data-center-new="bill"]').waitFor();
+    assert.ok(
+      (await page.locator("#content").innerText()).includes(
+        "Portal hardware purchase",
+      ),
+    );
+    assert.equal(
+      await page.locator('a[href*="record=center-source-purchase"]').count(),
+      1,
+    );
+    assert.equal(await page.locator('a[href*="view=Customers"]').count(), 1);
+    await page.locator('[data-center-new="bill"]').click();
+    assert.equal(
+      await page.locator('[name="contactId"]').inputValue(),
+      vendor.id,
+    );
+    await fill("title", "Center vendor bill");
+    await fill("lineDescription", "Supplies");
+    await fill("lineAmount", "15");
+    await save();
+    await page.locator('[data-center-new="expense"]').click();
+    assert.equal(
+      await page.locator('[name="vendorId"]').inputValue(),
+      vendor.id,
+    );
+    await fill("description", "Center paid supplies");
+    await fill("amountCents", "4");
+    await fill("splitAmount", "4");
+    await save();
+    assert.ok(
+      (await page.locator("#center-transactions").innerText()).includes(
+        "Center paid supplies",
+      ),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({
+      path: "/tmp/accounting-vendor-center-mobile.png",
+      fullPage: true,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await goCustomer();
+    await page.locator("[data-statement]").waitFor();
+    await page.screenshot({
+      path: "/tmp/accounting-customer-center.png",
+      fullPage: true,
+    });
+    // The portal links to the exact shared customer, and source expenses open safely.
+    await portalPage.goto(
+      base + "/business.html?view=Clients&record=" + customer,
+    );
+    await portalPage
+      .locator('a[href*="accounting.html?view=Customers"]')
+      .waitFor();
+    assert.ok(
+      (
+        await portalPage
+          .locator('a[href*="accounting.html?view=Customers"]')
+          .getAttribute("href")
+      ).includes(customer),
+    );
+    await portalPage.goto(
+      base + "/business.html?view=Expenses&record=center-source-purchase",
+    );
+    await portalPage.locator("#editor[open]").waitFor();
+    assert.equal(
+      await portalPage.locator('[name="merchant"]').inputValue(),
+      "Portal hardware purchase",
+    );
+    await portalPage.locator("#cancel-editor").click();
+    await portal(
+      "save",
+      { name: "Statement Print Customer", notes: "PRIVATE PRINT NOTE" },
+      { collection: "clients", id: "print-customer" },
+    );
+    for (let i = 0; i < 32; i++)
+      await service("owner", {
+        action: "issueDocument",
+        requestId: "print-document-" + i,
+        payload: {
+          kind: "invoice",
+          contactId: "print-customer",
+          title: "Statement line " + i,
+          date: now,
+          dueDate: now,
+          taxPercent: 0,
+          lines: [
+            { accountId: "services", description: "Service", amountCents: 100 },
+          ],
+        },
+      });
+    await page.goto(
+      base + "/accounting.html?view=Customers&record=print-customer",
+    );
+    await page.locator("[data-statement]").click();
+    assert.equal(
+      await page.locator("#document tbody").first().locator("tr").count(),
+      32,
+    );
+    await page.pdf({
+      path: "/tmp/accounting-customer-statement-multipage.pdf",
+      format: "Letter",
+      printBackground: true,
+    });
+    assert.ok(
+      !(await page.locator("#document").innerText()).includes("PRIVATE"),
+    );
+    await page.locator("#close-preview").click();
+    await page.goto(
+      base + "/accounting.html?view=Customers&record=not-in-this-business",
+    );
+    await page.getByText("Contact unavailable", { exact: true }).waitFor();
     await portalPage.close();
     await page.reload();
     await page.locator("#app").waitFor({ state: "visible" });
@@ -439,7 +749,7 @@ const server = http.createServer(async (req, res) => {
     await denied.close();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: real-service setup/opening, shared customers/vendors, invoice/partial receipt, vendor bill/card payment, CSV mapping/import/match/categorization, transfer, reconciliation/reopen/reversal, cash/accrual reports, export, private PDF, period lock and retained form, mobile layout, access revocation and denied owner.",
+      "PASS: real-service setup/opening, shared customers/vendors, invoice/partial receipt, vendor bill/card payment, CSV mapping/import/match/categorization, transfer, reconciliation/reopen/reversal, cash/accrual reports, export, private PDF, period lock and retained form, customer/vendor centers, quick entry, shared source links, statements/PDFs, filtering, duplicate names, archived contacts, mobile layout, access revocation and denied owner.",
     );
   } catch (error) {
     await page.screenshot({

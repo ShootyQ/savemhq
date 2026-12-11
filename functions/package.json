@@ -12,7 +12,7 @@
     "test:tuition:browser": "node test/tuition-browser.cjs",
     "test:tuition:rules": "firebase emulators:exec --project demo-tuition --config ../firebase.json --only firestore \"node --test test/tuition-rules.emulator.js\"",
     "test:rules": "firebase emulators:exec --config ../firebase.json --only firestore \"node --test test/firestore-rules.test.js\"",
-    "test:accounting": "node --test test/accounting-service.test.js",
+    "test:accounting": "node --test test/accounting-service.test.js test/accounting-centers.test.js",
     "test:accounting:browser": "node test/accounting-browser.cjs",
     "test:accounting:rules": "firebase emulators:exec --project demo-accounting --config ../firebase.json --only firestore \"node --test test/accounting-rules.emulator.js\"",
     "test:business": "node --test test/business-*.test.js",

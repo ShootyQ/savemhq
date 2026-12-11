@@ -23,6 +23,8 @@ const state = {
   allowed: false,
   generation: 0,
   view: "Overview",
+  contactId: "",
+  centerFilters: {},
   data: {},
   settings: {},
   form: null,
@@ -39,7 +41,8 @@ const views = [
   "Banking",
   "Sales",
   "Purchases",
-  "Contacts",
+  "Customers",
+  "Vendors",
   "Chart of accounts",
   "Reports",
   "Settings",
@@ -114,7 +117,7 @@ async function load() {
   const g = state.generation;
   const data = await Promise.all([
     ...collections.map((type) => API.list(type)),
-    ...["clients", "invoices", "payments", "jobs"].map((type) =>
+    ...["clients", "invoices", "payments", "jobs", "expenses"].map((type) =>
       API.list(type, true),
     ),
   ]);
@@ -125,6 +128,7 @@ async function load() {
     "portalInvoices",
     "portalPayments",
     "jobs",
+    "portalExpenses",
   ].forEach((t, i) => (state.data[t] = data[i]));
   state.settings = all("settings").find((s) => s.id === "profile") || {};
   $("#business-label").textContent =
@@ -153,23 +157,29 @@ function render() {
   }
   if (
     !state.settings.active &&
-    !["Settings", "Contacts", "Chart of accounts"].includes(state.view)
+    !["Settings", "Customers", "Vendors", "Chart of accounts"].includes(
+      state.view,
+    )
   ) {
     $("#content").innerHTML =
-      `<section class="panel"><h2>Review your starting point</h2><p>Your books start ${e(state.settings.startDate)}. Rename your bank accounts, add contacts, and review bank balances, unpaid invoices/bills and customer deposits.</p><p class="warning">Opening balances are a one-time setup. Confirm them against your existing records before activating.</p>${btn("Review opening balances", 'data-new="activate"', true)} ${btn("Accounts & banks", 'data-view="Chart of accounts"')} ${btn("Customers & vendors", 'data-view="Contacts"')}</section>`;
+      `<section class="panel"><h2>Review your starting point</h2><p>Your books start ${e(state.settings.startDate)}. Rename your bank accounts, add contacts, and review bank balances, unpaid invoices/bills and customer deposits.</p><p class="warning">Opening balances are a one-time setup. Confirm them against your existing records before activating.</p>${btn("Review opening balances", 'data-new="activate"', true)} ${btn("Accounts & banks", 'data-view="Chart of accounts"')} ${btn("Customers & vendors", 'data-view="Customers"')}</section>`;
     return;
   }
   if (state.view === "Overview") renderOverview();
   if (state.view === "Banking") renderBanking();
   if (state.view === "Sales") renderDocuments("invoice");
   if (state.view === "Purchases") renderDocuments("bill");
-  if (state.view === "Contacts") renderContacts();
+  if (["Customers", "Vendors"].includes(state.view)) renderCenter();
   if (state.view === "Chart of accounts") renderAccounts();
   if (state.view === "Reports") renderReports();
   if (state.view === "Settings") renderSettings();
 }
 function renderOverview() {
-  const yearStart=today().slice(0,4)+"-01-01",cashFrom=state.settings.startDate>yearStart?state.settings.startDate:yearStart;
+  const yearStart = today().slice(0, 4) + "-01-01",
+    cashFrom =
+      state.settings.startDate > yearStart
+        ? state.settings.startDate
+        : yearStart;
   const balances = M.balances(all("accounts"), all("journals"), today()),
     pnl = M.profitLoss(
       all("accounts"),
@@ -194,7 +204,7 @@ function renderOverview() {
       ],
       ["Customer invoices due", money(due("invoice"))],
       ["Vendor bills due", money(due("bill"))],
-      ["Cash profit since "+cashFrom, money(pnl.profitCents)],
+      ["Cash profit since " + cashFrom, money(pnl.profitCents)],
     ]) +
     `<div class="accounting-grid"><section class="panel">${head("Your accounts", btn("Banking", 'data-view="Banking"'))}${table(
       ["Account", "Balance"],
@@ -206,8 +216,8 @@ function renderOverview() {
         ),
     )}</section><section class="panel">${head("Recent activity")}${activityList(8)}</section></div><section class="panel"><h2>One business. Two useful views.</h2><p>The handyman portal handles jobs and their invoices. These books handle actual money, unpaid balances, and financial reports. Estimated owner labor, mileage and overhead are not posted as expenses.</p><a href="business.html">Open handyman portal</a></section>`;
 }
-function documentRow(d) {
-  const actions =
+function documentActions(d) {
+  return (
     btn("View", `data-document="${d.id}"`) +
     (d.source === "portal"
       ? `<a class="secondary" href="business.html?view=Jobs&amp;record=${encodeURIComponent(d.jobId)}">Open source job</a>`
@@ -225,7 +235,11 @@ function documentRow(d) {
                 `data-retain-credit="${d.id}"`,
               )
             : "")
-        : "");
+        : "")
+  );
+}
+function documentRow(d) {
+  const actions = documentActions(d);
   return `<tr><td><strong>${e(d.number)}</strong><small>${d.source === "portal" ? "Handyman portal" : "Accounting"}${d.opening ? " · Opening balance" : ""}</small></td><td>${e(d.contactName)}</td><td>${e(d.dueDate)}</td><td class="num">${money(d.totalCents - d.creditedCents)}</td><td class="num">${money(d.balanceCents)}</td><td>${d.status === "void" ? "Voided" : d.balanceCents ? "Unpaid / partial" : "Settled"}</td><td><div class="actions">${actions}</div></td></tr>`;
 }
 function renderDocuments(kind) {
@@ -268,23 +282,281 @@ function renderDocuments(kind) {
         }),
       )}</section>`;
 }
-function renderContacts() {
-  const c = all("clients").sort((a, b) => a.name.localeCompare(b.name)),
-    v = all("vendors").sort((a, b) => a.name.localeCompare(b.name));
+function centerRole() {
+  return state.view === "Vendors" ? "vendor" : "customer";
+}
+function centerAccount(role = centerRole(), id = state.contactId) {
+  return window.AccountingCenters.account(state.data, role, id, today());
+}
+function centerUrl(role, id) {
+  return `accounting.html?view=${role === "vendor" ? "Vendors" : "Customers"}&record=${encodeURIComponent(id)}`;
+}
+function setView(view, id = "", push = true) {
+  state.view =
+    view === "Contacts"
+      ? "Customers"
+      : views.includes(view)
+        ? view
+        : "Overview";
+  state.contactId = id;
+  state.centerFilters = {};
+  if (push) {
+    const url = new URL(location.href);
+    url.search = "";
+    url.searchParams.set("view", state.view);
+    if (id) url.searchParams.set("record", id);
+    history.pushState(null, "", url);
+  }
+  note();
+  render();
+}
+function restoreRoute() {
+  const p = new URLSearchParams(location.search);
+  setView(p.get("view"), p.get("record") || "", false);
+}
+window.addEventListener("popstate", () => {
+  if (!state.allowed) return;
+  if (
+    state.busy ||
+    (state.form?.dirty && !confirm("Discard unsaved form changes?"))
+  ) {
+    const url = new URL(location.href);
+    url.search = "";
+    url.searchParams.set("view", state.view);
+    if (state.contactId) url.searchParams.set("record", state.contactId);
+    history.pushState(null, "", url);
+    return;
+  }
+  $("#editor").close();
+  state.form = null;
+  $("#preview").close();
+  restoreRoute();
+});
+function centerMetrics(a) {
+  return metric([
+    ["Outstanding", money(a.summary.outstanding)],
+    ["Overdue", money(a.summary.overdue)],
+    [
+      centerRole() === "vendor"
+        ? "Available credits"
+        : "Available deposits / credits",
+      money(a.summary.available),
+    ],
+    ["Net balance", money(a.summary.net)],
+  ]);
+}
+function renderCenter() {
+  const role = centerRole(),
+    vendor = role === "vendor",
+    type = vendor ? "vendor" : "customer",
+    filters = state.centerFilters;
+  if (state.contactId) {
+    const a = centerAccount();
+    if (!a) {
+      $("#content").innerHTML =
+        `<section class="panel">${empty("Contact unavailable", "This contact does not exist in your business.")}${btn("Back to directory", `data-view="${state.view}"`)}</section>`;
+      return;
+    }
+    const c = a.contact;
+    $("#page-title").textContent = c.name;
+    const linked = vendor
+      ? c.clientId && find("clients", c.clientId)
+      : all("vendors").find((v) => v.clientId === c.id);
+    const actions =
+      btn(`Edit ${type}`, `data-${type}="${e(c.id)}"`) +
+      (state.settings.active && !c.archived
+        ? vendor
+          ? btn("Enter bill", 'data-center-new="bill"', true) +
+            btn("Paid purchase", 'data-center-new="expense"')
+          : btn("New invoice", 'data-center-new="invoiceChoice"', true) +
+            btn("Record deposit", 'data-center-new="deposit"')
+        : "") +
+      (!vendor && state.settings.active
+        ? btn("Print statement", "data-statement", false)
+        : "");
+    $("#content").innerHTML =
+      `<section class="panel">${head(`${vendor ? "Vendor" : "Customer"} account${c.archived ? " · Archived" : ""}`, btn("← Directory", `data-view="${state.view}"`) + actions)}<h2>${e(c.name)}</h2><p>${[c.email, c.phone].filter(Boolean).map(e).join(" · ") || "No email or phone added."}</p><p class="preserve">${e(c.address)}</p>${c.notes ? `<details><summary>Private notes</summary><p class="preserve">${e(c.notes)}</p></details>` : ""}<div class="actions">${!vendor ? `<a href="business.html?view=Clients&amp;record=${encodeURIComponent(c.id)}">Open handyman client file</a>` : ""}${linked ? `<a href="${centerUrl(vendor ? "customer" : "vendor", linked.id)}">View ${vendor ? "customer" : "vendor"} account</a>` : ""}</div></section>${centerMetrics(a)}<section class="panel"><h2>Transaction history</h2><p class="help">Current recorded balances · Books start ${e(state.settings.startDate)}. Earlier portal history remains in the handyman client file. Applications are shown separately from receipts; rows are not added together as a balance.</p><div class="filter-bar">${input("centerFrom", "From", filters.from || "", "date")}${input("centerTo", "Through", filters.to || "", "date")}${select("centerType", "Transaction type", filters.type || "", [["", "All types"], ...[...new Map(a.rows.map((r) => [r.type, r.label])).entries()]])}${select("centerStatus", "Status", filters.status || "", [["", "All statuses"], ...[...new Set(a.rows.map((r) => r.status))].map((s) => [s, s])])}${btn("Apply filters", "data-center-filter")}${btn("Clear", "data-center-clear")}</div><div id="center-transactions"></div></section>`;
+    renderCenterRows(a);
+    renderCenterFunds(a, vendor);
+    if (vendor) {
+      const purchases = all("portalExpenses").filter(
+        (x) => x.vendorId === c.id,
+      );
+      if (purchases.length)
+        $("#content").insertAdjacentHTML(
+          "beforeend",
+          `<section class="panel"><h2>Related handyman purchases</h2><p class="help">Source records for reference; their posted amounts are already included in the history above.</p>${table(
+            ["Date", "Merchant", "Amount", ""],
+            purchases.map(
+              (p) =>
+                `<tr><td>${e(p.date)}</td><td>${e(p.merchant)}${p.voided ? " · Voided" : ""}</td><td>${money(p.amountCents)}</td><td><a href="business.html?view=Expenses&amp;record=${encodeURIComponent(p.id)}">Open source purchase</a></td></tr>`,
+            ),
+          )}</section>`,
+        );
+    }
+    return;
+  }
+  const records = all(vendor ? "vendors" : "clients")
+    .map((c) => centerAccount(role, c.id))
+    .sort((a, b) => a.contact.name.localeCompare(b.contact.name));
   $("#content").innerHTML =
-    `<div class="accounting-grid"><section class="panel">${head("Customers", btn("Add customer", 'data-new="customer"', true))}<p class="help">Shared with the handyman portal.</p>${table(
-      ["Name", "Email", ""],
-      c.map(
-        (x) =>
-          `<tr><td>${e(x.name)}</td><td>${e(x.email)}</td><td>${btn("Edit", `data-customer="${x.id}"`)}</td></tr>`,
+    `<section class="panel">${head(vendor ? "Vendor Center" : "Customer Center", btn(`Add ${type}`, `data-new="${type}"`, true))}<p class="help">${vendor ? "Bills, purchases and vendor credits." : "Shared with the handyman portal. Invoices, receipts and customer credits."}</p><div class="filter-bar">${input("centerSearch", "Search name or contact details", filters.search || "", "search")}${select(
+      "centerArchived",
+      "Contacts",
+      filters.archived || "active",
+      [
+        ["active", "Active"],
+        ["all", "All"],
+        ["archived", "Archived"],
+      ],
+    )}${select("centerBalance", "Balance", filters.balance || "", [
+      ["", "All balances"],
+      ["outstanding", "Outstanding"],
+      ["overdue", "Overdue"],
+      ["credit", "Available credits"],
+    ])}</div><div id="center-directory"></div></section>`;
+  renderCenterDirectory(records);
+}
+function renderCenterDirectory(records) {
+  const role = centerRole(),
+    f = state.centerFilters;
+  records ||= all(role === "vendor" ? "vendors" : "clients")
+    .map((c) => centerAccount(role, c.id))
+    .sort((a, b) => a.contact.name.localeCompare(b.contact.name));
+  const visible = records.filter(
+    (a) =>
+      (f.archived === "all" ||
+        (f.archived === "archived"
+          ? a.contact.archived
+          : !a.contact.archived)) &&
+      (!f.search ||
+        [a.contact.name, a.contact.email, a.contact.phone]
+          .join(" ")
+          .toLowerCase()
+          .includes(f.search.toLowerCase())) &&
+      (!f.balance ||
+        (f.balance === "overdue"
+          ? a.summary.overdue
+          : f.balance === "credit"
+            ? a.summary.available
+            : a.summary.outstanding) > 0),
+  );
+  $("#center-directory").innerHTML = visible.length
+    ? table(
+        ["Name", "Contact", "Outstanding", "Overdue", "Credits", ""],
+        visible.map(
+          (a) =>
+            `<tr><td><strong>${e(a.contact.name)}</strong>${a.contact.archived ? "<small>Archived</small>" : ""}</td><td>${e(a.contact.email || a.contact.phone)}</td><td class="num">${money(a.summary.outstanding)}</td><td class="num">${money(a.summary.overdue)}</td><td class="num">${money(a.summary.available)}</td><td>${btn("Open account", `data-center="${e(a.contact.id)}"`)}</td></tr>`,
+        ),
+      )
+    : empty("No matching contacts", "Add a contact or change the filters.");
+}
+function centerRowActions(r) {
+  const d = r.documentId && find("documents", r.documentId);
+  if (r.source === "portal") {
+    if (r.type === "purchase" || r.type === "correction")
+      return '<a href="business.html?view=Expenses">Manage in handyman purchases</a>';
+    const jobId = r.jobId || d?.jobId;
+    return jobId
+      ? `<a href="business.html?view=Jobs&amp;record=${encodeURIComponent(jobId)}">Open source job</a>`
+      : `<a href="business.html?view=Clients&amp;record=${encodeURIComponent(state.contactId)}">Open source client file</a>`;
+  }
+  if (r.type === "invoice" || r.type === "bill") {
+    return documentActions(d);
+  }
+  if (r.type === "payment" || r.type === "application")
+    return r.status !== "corrected"
+      ? btn("Correct payment", `data-void-settlement="${e(r.settlementId)}"`)
+      : "";
+  if (r.type === "purchase" && r.status !== "corrected")
+    return btn("Correct / reverse", `data-reverse="${e(r.journalId)}"`);
+  return d ? btn("View document", `data-document="${e(d.id)}"`) : "";
+}
+function renderCenterRows(a = centerAccount()) {
+  const rows = window.AccountingCenters.filterRows(a.rows, state.centerFilters);
+  $("#center-transactions").innerHTML = rows.length
+    ? table(
+        [
+          "Date",
+          "Type / reference",
+          "Description",
+          "Amount",
+          "Remaining",
+          "Status / source",
+          "",
+        ],
+        rows.map(
+          (r) =>
+            `<tr><td>${e(r.date || "Date unavailable")}</td><td><strong>${e(r.label)}</strong><small>${e(r.reference)}</small></td><td>${e(r.description)}</td><td class="num">${money(r.amount)}</td><td class="num">${r.remaining === undefined ? "—" : money(r.remaining)}</td><td>${e(r.status)}<small>${r.source === "portal" ? "Handyman portal" : "Accounting"}${r.opening ? " · Opening balance" : ""}</small></td><td><div class="actions">${centerRowActions(r)}</div></td></tr>`,
+        ),
+      )
+    : empty(
+        "No matching transactions",
+        "Record a transaction or change the filters.",
+      );
+  if (
+    (state.centerFilters.from || state.centerFilters.to) &&
+    a.rows.some((r) => !r.date)
+  )
+    $("#center-transactions").insertAdjacentHTML(
+      "beforeend",
+      '<p class="help">Earlier refunds without stored dates are excluded from date-filtered results. Clear the dates to see their totals.</p>',
+    );
+}
+function renderCenterFunds(a, vendor) {
+  if (!a.funds.length) return;
+  $("#content").insertAdjacentHTML(
+    "beforeend",
+    `<section class="panel"><h2>${vendor ? "Available vendor credits" : "Deposits & customer credits"}</h2>${table(
+      ["Date", "Type", "Available", ""],
+      a.funds.map(
+        (f) =>
+          `<tr><td>${e(f.date)}</td><td>${vendor ? "Vendor credit" : f.kind === "customer-credit" ? "Customer credit" : "Deposit"}</td><td>${money(f.remainingCents)}</td><td>${f.source === "portal" ? `<a href="business.html?view=Jobs&amp;record=${encodeURIComponent(f.jobId || "")}">Manage in source job</a>` : f.remainingCents && state.settings.active ? (vendor ? btn("Apply to bill", `data-apply-vendor-credit="${e(f.id)}"`) + btn("Record refund", `data-refund-vendor-credit="${e(f.id)}"`) : btn("Apply to invoice", `data-apply="${e(f.id)}"`) + btn("Refund", `data-deposit-refund="${e(f.id)}"`)) : ""}</td></tr>`,
       ),
-    )}</section><section class="panel">${head("Vendors", btn("Add vendor", 'data-new="vendor"', true))}${table(
-      ["Name", "Email", ""],
-      v.map(
-        (x) =>
-          `<tr><td>${e(x.name)}${x.clientId ? "<small>Also a customer</small>" : ""}</td><td>${e(x.email)}</td><td>${btn("Edit", `data-vendor="${x.id}"`)}</td></tr>`,
-      ),
-    )}</section></div>`;
+    )}</section>`,
+  );
+}
+function previewStatement() {
+  const a = centerAccount("customer"),
+    c = a.contact;
+  const rows = a.open
+    .slice()
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.number.localeCompare(b.number),
+    );
+  $("#document").innerHTML =
+    `<header class="document-header"><div><p class="eyebrow">${e(state.settings.name)}</p><h1>Customer statement</h1><p class="preserve">${e(state.settings.contact)}</p></div><div><strong>${e(c.name)}</strong><p class="preserve">${e(c.address)}</p><p>${e(c.email)}</p></div></header><p>Generated ${e(today())} · Current open items · USD</p><p>Current recorded balances from books starting ${e(state.settings.startDate)}. This is not a backdated statement.</p>${
+      rows.length
+        ? table(
+            [
+              "Invoice / issued",
+              "Due",
+              "Original amount",
+              "Paid / applied",
+              "Credits / refunds",
+              "Remaining",
+            ],
+            rows.map(
+              (d) =>
+                `<tr><td>${e(d.number)}<br>${e(d.date)}${d.opening ? "<br>Reviewed opening balance" : ""}</td><td>${e(d.dueDate)}</td><td class="num">${money(d.totalCents)}</td><td class="num">${money(d.paidCents)}</td><td class="num">${money(d.creditedCents)}</td><td class="num">${money(d.balanceCents)}</td></tr>`,
+            ),
+          )
+        : "<p>No outstanding invoices.</p>"
+    }<h2>Outstanding invoices: ${money(a.summary.outstanding)}</h2>${table(["Current", "1–30 days overdue", "31–60", "61–90", "Over 90"], [`<tr>${a.buckets.map((n) => `<td class="num">${money(n)}</td>`).join("")}</tr>`])}<h2>Unapplied deposits & credits</h2>${
+      a.funds.filter((f) => f.remainingCents > 0).length
+        ? table(
+            ["Received", "Type", "Available"],
+            a.funds
+              .filter((f) => f.remainingCents > 0)
+              .map(
+                (f) =>
+                  `<tr><td>${e(f.date)}</td><td>${f.kind === "customer-credit" ? "Customer credit" : "Deposit"}</td><td class="num">${money(f.remainingCents)}</td></tr>`,
+              ),
+          )
+        : "<p>No unapplied funds.</p>"
+    }<p>Available funds: ${money(a.summary.available)}. These funds have not yet been applied to individual invoices.</p><h2>Net balance after available funds: ${money(a.summary.net)}</h2>${a.summary.net < 0 ? "<p>Credit balance available for future invoices or refund.</p>" : ""}<p class="preserve">${e(state.settings.instructions)}</p>`;
+  $("#preview").showModal();
 }
 function renderAccounts() {
   const rows = M.balances(all("accounts"), all("journals")).sort((a, b) =>
@@ -773,13 +1045,20 @@ function edit(type, value = {}) {
         : "") +
       check("archived", "Archive contact", value.archived);
   }
+  if (type === "invoiceChoice") {
+    label = "Create customer invoice";
+    const jobs = all("jobs").filter(
+      (j) => j.clientId === value.contactId && j.status !== "cancelled",
+    );
+    fields = `<div class="wide"><h3>Standalone invoice</h3><p>For work that does not belong to a handyman job.</p>${btn("Create standalone invoice", `data-standalone="${e(value.contactId)}"`, true)}<h3>Invoice a handyman job</h3><p>Open the job to issue its invoice, or review and replace its existing invoice.</p>${jobs.length ? select("invoiceJob", "Existing job", "", [["", "Choose a job"], ...jobs.map((j) => [j.id, j.title + (j.invoiceId ? " · Has invoice" : "")])]) + '<a id="invoice-job-link" hidden>Open job invoicing</a>' : "<p>No eligible handyman jobs for this customer.</p>"}</div>`;
+  }
   if (type === "invoice" || type === "bill") {
     label = type === "invoice" ? "New standalone invoice" : "Enter vendor bill";
     fields =
       select(
         "contactId",
         type === "invoice" ? "Customer" : "Vendor",
-        "",
+        value.contactId || "",
         contactOptions(type),
         "required",
       ) +
@@ -882,7 +1161,7 @@ function edit(type, value = {}) {
       select(
         "contactId",
         "Customer",
-        "",
+        value.contactId || "",
         contactOptions("invoice"),
         "required",
       ) +
@@ -1134,6 +1413,7 @@ function edit(type, value = {}) {
       area("reason", "Purpose of adjustment") +
       `<p class="warning wide">For accounting adjustments between non-bank, non-control accounts. Use the normal banking/document forms for money movements and receivables/payables.</p><div class="wide">${head("Balanced entry", btn("Add journal line", "data-add-journal-line"))}<div class="scroll-table"><table class="input-table"><tbody id="journal-lines">${journalLine()}${journalLine()}</tbody></table></div></div>`;
   }
+  $("#save-record").hidden = type === "invoiceChoice";
   $("#editor-title").textContent = label;
   $("#editor-fields").innerHTML = fields;
   $("#form-status").textContent = "";
@@ -1426,6 +1706,10 @@ function formRequest() {
     p.archived = checked("archived");
     p.version = v.version || 0;
     if (type === "vendor") p.clientId = value("clientId");
+    else {
+      p.locations = v.locations || "";
+      p.followUpDate = v.followUpDate || "";
+    }
     return type === "vendor"
       ? { action: "saveVendor", id: v.id, payload: p }
       : { action: "save", collection: "clients", id: v.id, payload: p };
@@ -1633,6 +1917,7 @@ $("#editor-form").addEventListener("submit", async (event) => {
   if (state.busy || !state.allowed || !state.form) return;
   const f = state.form,
     generation = state.generation;
+  if (f.type === "invoiceChoice") return;
   state.busy = true;
   $("#save-record").disabled = true;
   $("#editor-fields").inert = true;
@@ -1649,6 +1934,13 @@ $("#editor-form").addEventListener("submit", async (event) => {
     if (!state.allowed || generation !== state.generation) return;
     await load();
     if (!state.allowed || generation !== state.generation) return;
+    if (
+      ["customer", "vendor"].includes(f.type) &&
+      state.view === (f.type === "vendor" ? "Vendors" : "Customers")
+    ) {
+      state.contactId = result.id || f.original.id;
+      history.replaceState(null, "", centerUrl(f.type, state.contactId));
+    }
     render();
     $("#editor").close();
     state.form = null;
@@ -1702,11 +1994,40 @@ document.addEventListener("click", (event) => {
   const d = button.dataset;
   try {
     if (d.view) {
-      state.view = d.view;
-      note();
-      render();
+      setView(d.view);
     }
     if (d.new) edit(d.new);
+    if (d.center) setView(state.view, d.center);
+    if (d.centerNew)
+      edit(d.centerNew, {
+        contactId: state.contactId,
+        vendorId: centerRole() === "vendor" ? state.contactId : "",
+      });
+    if (d.standalone !== undefined) {
+      $("#editor").close();
+      edit("invoice", { contactId: d.standalone });
+    }
+    if (d.statement !== undefined) previewStatement();
+    if (d.centerFilter !== undefined) {
+      state.centerFilters = {
+        from: $('#content [name="centerFrom"]').value,
+        to: $('#content [name="centerTo"]').value,
+        type: $('#content [name="centerType"]').value,
+        status: $('#content [name="centerStatus"]').value,
+      };
+      if (
+        state.centerFilters.from &&
+        state.centerFilters.to &&
+        state.centerFilters.from > state.centerFilters.to
+      )
+        throw Error("From date must be on or before Through date.");
+      renderCenterRows();
+    }
+    if (d.centerClear !== undefined) {
+      state.centerFilters = {};
+      renderCenter();
+    }
+
     const editMap = {
       account: ["account", "accounts"],
       vendor: ["vendor", "vendors"],
@@ -1803,6 +2124,11 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (event.target.name === "centerSearch") {
+    state.centerFilters.search = event.target.value;
+    renderCenterDirectory();
+  }
+
   if (event.target.closest("#editor-form")) {
     state.form.dirty = true;
     refreshFormMath();
@@ -1810,6 +2136,17 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("change", async (event) => {
   const el = event.target;
+  if (el.name === "centerArchived" || el.name === "centerBalance") {
+    state.centerFilters[el.name === "centerArchived" ? "archived" : "balance"] =
+      el.value;
+    renderCenterDirectory();
+  }
+  if (el.name === "invoiceJob") {
+    const link = $("#invoice-job-link");
+    link.hidden = !el.value;
+    link.href =
+      "business.html?view=Jobs&record=" + encodeURIComponent(el.value);
+  }
   if (el.name === "bankFilter") {
     state.bankId = el.value;
     renderBanking();
@@ -1919,9 +2256,13 @@ function clearSession() {
   state.importRows = [];
   state.busy = false;
   state.bankId = "";
+  state.contactId = "";
+  state.centerFilters = {};
   state.from = "";
   state.to = "";
   $("#content").replaceChildren();
+  $("#page-title").textContent = "Accounting";
+  $("#business-label").textContent = "Your business books";
   $("#content").inert = false;
   $("#editor-fields").replaceChildren();
   $("#editor-fields").inert = false;
@@ -1961,8 +2302,7 @@ onAuthStateChanged(API.auth, (user) => {
       if (g !== state.generation || !state.allowed) return;
       $("#gate").hidden = true;
       $("#app").hidden = false;
-      state.view = "Overview";
-      render();
+      restoreRoute();
     } catch (error) {
       clearSession();
       started = false;

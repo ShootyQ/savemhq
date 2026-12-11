@@ -1283,7 +1283,10 @@ function createService(db, clock = () => new Date().toISOString()) {
               "deposit-refund",
               date(p.date),
               text(p.reason) || "Deposit refund",
-              [line("deposits", n), line(bank.id, -n)],
+              [
+                line("deposits", n, { contactId: dep.contactId, documentId: dep.id }),
+                line(bank.id, -n),
+              ],
               {
                 cashLines: dep.creditParts
                   ? await c.cashParts(M.takeParts(dep.creditParts, n).taken, -1)
