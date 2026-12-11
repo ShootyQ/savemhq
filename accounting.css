@@ -216,3 +216,21 @@
     padding: 9px 11px;
   }
 }
+
+.accounting-portal .metrics { margin: 20px 0; }
+.accounting-portal .filter-bar { margin-bottom: 18px; }
+.accounting-portal .filter-bar label { min-width: 150px; flex: 1; }
+.accounting-portal .filter-bar input,
+.accounting-portal .filter-bar select { width: 100%; min-width: 0; }
+.accounting-portal .filter-bar button { flex: 0 0 auto; }
+.accounting-portal #center-directory,
+.accounting-portal #center-transactions { min-width: 0; }
+@media print {
+  .accounting-portal .client-document thead { display: table-header-group; }
+  .accounting-portal .client-document tr { break-inside: avoid; }
+  .accounting-portal .client-document .scroll-table { overflow: visible; }
+}
+
+.accounting-portal #center-directory table { min-width: 720px; }
+.accounting-portal #center-transactions table { min-width: 980px; }
+.accounting-portal #center-transactions td:first-child { white-space: nowrap; }
