@@ -7,6 +7,10 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/loginApprovals/$(ownerUid)).data.status == "approved"
         && firestore.get(/databases/(default)/documents/loginApprovals/$(ownerUid)).data.accessSections.hasAny(["business"]);
     }
+    match /businessMail/{ownerUid}/{deliveryId}/{fileName} {
+      allow read: if fileName == "document.pdf" && isBusinessOwner(ownerUid);
+      allow write: if false;
+    }
     match /businesses/{ownerUid}/{folder}/{fileName} {
       allow read: if isBusinessOwner(ownerUid);
       allow create: if resource == null && isBusinessOwner(ownerUid)

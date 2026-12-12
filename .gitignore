@@ -2,3 +2,7 @@
 node_modules/
 *-debug.log
 .firebase/
+
+# Local business-mail OAuth configuration (public client IDs may be local too).
+functions/.env*
+functions/.secret.local
