@@ -1,0 +1,94 @@
+.mail-dialog {
+  width: min(920px, calc(100vw - 24px));
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid #d7ddd7;
+  border-radius: 12px;
+}
+.mail-dialog header,
+.mail-dialog footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mail-dialog label,
+.mail-settings label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.mail-dialog input,
+.mail-dialog textarea,
+.mail-settings input,
+.mail-settings textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 10px;
+  border: 1px solid #bac8c3;
+  border-radius: 6px;
+}
+.mail-dialog .mail-check,
+.mail-settings .mail-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mail-check input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.mail-draft {
+  border-top: 1px solid #ddd;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.mail-dialog table {
+  font-size: 14px;
+  width: 100%;
+  border-collapse: collapse;
+}
+.mail-dialog td,
+.mail-dialog th {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}
+.mail-dialog small {
+  display: block;
+}
+.mail-exclusions {
+  max-height: 250px;
+  overflow: auto;
+}
+.mail-settings details {
+  margin: 20px 0;
+}
+.mail-dialog::backdrop {
+  background: #17261cb3;
+}
+.mail-dialog .error {
+  color: #9f2626;
+}
+.mail-dialog .scroll-table {
+  overflow: auto;
+}
+.mail-dialog table {
+  min-width: 650px;
+}
+@media print {
+  .mail-dialog {
+    display: none !important;
+  }
+}
+
+.mail-history table {
+  min-width: 900px;
+}
+.mail-settings > button {
+  margin: 4px 4px 4px 0;
+}

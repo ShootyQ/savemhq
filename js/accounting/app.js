@@ -46,6 +46,7 @@ const views = [
   "Chart of accounts",
   "Reports",
   "Settings",
+  "Email",
 ];
 const collections = [
   "settings",
@@ -150,6 +151,20 @@ function render() {
     )
     .join("");
   $(".quick-actions").hidden = !state.settings.active;
+  if (state.view === "Email") {
+    $("#content").innerHTML =
+      '<section class="panel">Loading Gmail settings…</section>';
+    const mailGeneration=state.generation;
+    const show = () => {
+      if(state.allowed && mailGeneration===state.generation && state.view==='Email') window.BusinessMail?.settings($("#content"),all("clients"));
+    };
+    if (window.BusinessMail) show();
+    else
+      import("../mail/client.js?v=mail-1")
+        .then(show)
+        .catch((error) => note(error.message, true));
+    return;
+  }
   if (!state.settings.startDate) {
     $("#content").innerHTML =
       `<section class="panel">${empty("A fresh set of books", "Set a bookkeeping start date and review opening balances before new activity begins posting. Existing job history will not be imported automatically.")}${btn("Set up accounting", 'data-new="initialize"', true)}<p class="help">USD · Private to this business owner · Bank CSV imports and manual entry</p></section>`;
@@ -157,9 +172,13 @@ function render() {
   }
   if (
     !state.settings.active &&
-    !["Settings", "Customers", "Vendors", "Chart of accounts"].includes(
-      state.view,
-    )
+    ![
+      "Settings",
+      "Email",
+      "Customers",
+      "Vendors",
+      "Chart of accounts",
+    ].includes(state.view)
   ) {
     $("#content").innerHTML =
       `<section class="panel"><h2>Review your starting point</h2><p>Your books start ${e(state.settings.startDate)}. Rename your bank accounts, add contacts, and review bank balances, unpaid invoices/bills and customer deposits.</p><p class="warning">Opening balances are a one-time setup. Confirm them against your existing records before activating.</p>${btn("Review opening balances", 'data-new="activate"', true)} ${btn("Accounts & banks", 'data-view="Chart of accounts"')} ${btn("Customers & vendors", 'data-view="Customers"')}</section>`;
@@ -219,6 +238,16 @@ function renderOverview() {
 function documentActions(d) {
   return (
     btn("View", `data-document="${d.id}"`) +
+    (d.kind === "invoice" && d.status !== "void"
+      ? btn(
+          "Email invoice",
+          `data-mail-invoice="${e(d.id)}" data-mail-source="accounting"`,
+        ) +
+        btn(
+          "Email history",
+          `data-mail-invoice-history="${e(d.source === "portal" ? "portal:" + d.sourceId : "accounting:" + d.id)}"`,
+        )
+      : "") +
     (d.source === "portal"
       ? `<a class="secondary" href="business.html?view=Jobs&amp;record=${encodeURIComponent(d.jobId)}">Open source job</a>`
       : d.status !== "void"
@@ -372,7 +401,9 @@ function renderCenter() {
             btn("Record deposit", 'data-center-new="deposit"')
         : "") +
       (!vendor && state.settings.active
-        ? btn("Print statement", "data-statement", false)
+        ? btn("Print statement", "data-statement", false) +
+          btn("Email statement", `data-mail-statement="${e(c.id)}"`) +
+          btn("Email history", `data-mail-customer-history="${e(c.id)}"`)
         : "");
     $("#content").innerHTML =
       `<section class="panel">${head(`${vendor ? "Vendor" : "Customer"} account${c.archived ? " · Archived" : ""}`, btn("← Directory", `data-view="${state.view}"`) + actions)}<h2>${e(c.name)}</h2><p>${[c.email, c.phone].filter(Boolean).map(e).join(" · ") || "No email or phone added."}</p><p class="preserve">${e(c.address)}</p>${c.notes ? `<details><summary>Private notes</summary><p class="preserve">${e(c.notes)}</p></details>` : ""}<div class="actions">${!vendor ? `<a href="business.html?view=Clients&amp;record=${encodeURIComponent(c.id)}">Open handyman client file</a>` : ""}${linked ? `<a href="${centerUrl(vendor ? "customer" : "vendor", linked.id)}">View ${vendor ? "customer" : "vendor"} account</a>` : ""}</div></section>${centerMetrics(a)}<section class="panel"><h2>Transaction history</h2><p class="help">Current recorded balances · Books start ${e(state.settings.startDate)}. Earlier portal history remains in the handyman client file. Applications are shown separately from receipts; rows are not added together as a balance.</p><div class="filter-bar">${input("centerFrom", "From", filters.from || "", "date")}${input("centerTo", "Through", filters.to || "", "date")}${select("centerType", "Transaction type", filters.type || "", [["", "All types"], ...[...new Map(a.rows.map((r) => [r.type, r.label])).entries()]])}${select("centerStatus", "Status", filters.status || "", [["", "All statuses"], ...[...new Set(a.rows.map((r) => r.status))].map((s) => [s, s])])}${btn("Apply filters", "data-center-filter")}${btn("Clear", "data-center-clear")}</div><div id="center-transactions"></div></section>`;
@@ -400,7 +431,7 @@ function renderCenter() {
     .map((c) => centerAccount(role, c.id))
     .sort((a, b) => a.contact.name.localeCompare(b.contact.name));
   $("#content").innerHTML =
-    `<section class="panel">${head(vendor ? "Vendor Center" : "Customer Center", btn(`Add ${type}`, `data-new="${type}"`, true))}<p class="help">${vendor ? "Bills, purchases and vendor credits." : "Shared with the handyman portal. Invoices, receipts and customer credits."}</p><div class="filter-bar">${input("centerSearch", "Search name or contact details", filters.search || "", "search")}${select(
+    `<section class="panel">${head(vendor ? "Vendor Center" : "Customer Center", btn(`Add ${type}`, `data-new="${type}"`, true) + (!vendor && state.settings.active ? btn("Email selected statements", "data-mail-batch") : ""))}<p class="help">${vendor ? "Bills, purchases and vendor credits." : "Shared with the handyman portal. Invoices, receipts and customer credits."}</p><div class="filter-bar">${input("centerSearch", "Search name or contact details", filters.search || "", "search")}${select(
       "centerArchived",
       "Contacts",
       filters.archived || "active",
@@ -443,10 +474,10 @@ function renderCenterDirectory(records) {
   );
   $("#center-directory").innerHTML = visible.length
     ? table(
-        ["Name", "Contact", "Outstanding", "Overdue", "Credits", ""],
+        ["Select / name", "Contact", "Outstanding", "Overdue", "Credits", ""],
         visible.map(
           (a) =>
-            `<tr><td><strong>${e(a.contact.name)}</strong>${a.contact.archived ? "<small>Archived</small>" : ""}</td><td>${e(a.contact.email || a.contact.phone)}</td><td class="num">${money(a.summary.outstanding)}</td><td class="num">${money(a.summary.overdue)}</td><td class="num">${money(a.summary.available)}</td><td>${btn("Open account", `data-center="${e(a.contact.id)}"`)}</td></tr>`,
+            `<tr><td>${role === "customer" && state.settings.active ? `<input type="checkbox" data-mail-select="${e(a.contact.id)}" aria-label="Select ${e(a.contact.name)}">` : ""}<strong>${e(a.contact.name)}</strong>${a.contact.archived ? "<small>Archived</small>" : ""}</td><td>${e(a.contact.email || a.contact.phone)}</td><td class="num">${money(a.summary.outstanding)}</td><td class="num">${money(a.summary.overdue)}</td><td class="num">${money(a.summary.available)}</td><td>${btn("Open account", `data-center="${e(a.contact.id)}"`)}</td></tr>`,
         ),
       )
     : empty("No matching contacts", "Add a contact or change the filters.");
@@ -2247,6 +2278,7 @@ window.addEventListener("beforeunload", (event) => {
   }
 });
 function clearSession() {
+  window.BusinessMail?.clear();
   state.allowed = false;
   state.generation++;
   state.data = {};

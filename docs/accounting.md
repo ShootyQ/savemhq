@@ -103,3 +103,7 @@ npx firebase deploy --project savemhq --only functions:accountingCommand
 ```
 
 Old refund journals did not retain enough information to recover individual customer refund dates. Their residual amounts are shown explicitly as undated earlier-refund totals, not assigned guessed dates or rewritten. Date-filtered histories exclude these undated rows with an explanation. The current balance and statement remain correct on both backend versions. No messages are sent and no historical data is modified.
+
+## Customer email delivery
+
+See [Business Gmail emailing](business-email.md) for quick invoice/statement emailing, the separate send-only Gmail connection, optional schedules, delivery history, Google setup and targeted deployment. Automation starts off; emailing never changes financial balances or sends through the Desk connection.

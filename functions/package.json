@@ -27,13 +27,17 @@
     "test:teams:browser": "node test/teams-browser.cjs",
     "test:plates": "node --test test/plates-*.test.js",
     "test:plates:browser": "node test/plates-browser.cjs",
-    "test:plates:recovery:rules": "firebase emulators:exec --project demo-plate-recovery --config ../firebase.json --only firestore \"node --test test/plates-recovery.emulator.js\""
+    "test:plates:recovery:rules": "firebase emulators:exec --project demo-plate-recovery --config ../firebase.json --only firestore \"node --test test/plates-recovery.emulator.js\"",
+    "test:mail": "node --test test/mail.test.js",
+    "test:mail:browser": "node test/mail-browser.cjs",
+    "test:mail:rules": "firebase emulators:exec --project demo-business-mail --config ../firebase.json --only firestore,storage \"node --test test/mail-rules.emulator.js\""
   },
   "dependencies": {
     "@slack/web-api": "^7.12.0",
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.3.2",
-    "openai": "^5.12.2"
+    "openai": "^5.12.2",
+    "pdfkit": "^0.17.2"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

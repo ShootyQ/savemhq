@@ -26,7 +26,8 @@ const server=http.createServer(async(req,res)=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',err=>errors.push(err.message));page.on('dialog',dialog=>dialog.accept());
- await page.route('https://www.gstatic.com/firebasejs/**/firebase-auth.js',route=>route.fulfill({contentType:'text/javascript',body:`export const onAuthStateChanged=(auth,callback)=>{queueMicrotask(()=>callback({uid:'owner'}));};export class GoogleAuthProvider{};export const signInWithPopup=async()=>{};export const signOut=async()=>{};`}));
+ await page.context().route('**/js/mail/api.js*', r=>r.fulfill({contentType:'text/javascript',body:'export const command=async()=>({settings:{connected:false,version:0,reminderDays:[7,14],excluded:[]},configured:false,deliveries:[]});'}));
+  await page.route('https://www.gstatic.com/firebasejs/**/firebase-auth.js',route=>route.fulfill({contentType:'text/javascript',body:`export const onAuthStateChanged=(auth,callback)=>{queueMicrotask(()=>callback({uid:'owner'}));};export class GoogleAuthProvider{};export const signInWithPopup=async()=>{};export const signOut=async()=>{};`}));
  const base=`http://127.0.0.1:${server.address().port}`;
  const save=async()=>{await page.locator('#save-record').click();await page.waitForFunction(()=>!document.querySelector('#editor').open);};
  const choose=async type=>{await page.locator(`[data-new="${type}"]`).first().click();await page.locator('#editor').waitFor({state:'visible'});};

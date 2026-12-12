@@ -1934,3 +1934,5 @@ Object.assign(exports, require('./billing'));
 Object.assign(exports, require('./teams'));
 
 Object.assign(exports, require('./accounting'));
+
+Object.assign(exports, require("./mail"));

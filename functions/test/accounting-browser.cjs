@@ -64,6 +64,9 @@ const server = http.createServer(async (req, res) => {
           ? "text/css"
           : "text/html",
     );
+    if (url.pathname === '/js/mail/api.js') {
+      res.end(`export const command=async()=>({settings:{connected:false,version:0,reminderDays:[7,14],excluded:[]},configured:false,deliveries:[]});`);return;
+    }
     if (url.pathname === "/js/accounting/api.js") {
       res.end(
         `export const auth={};async function send(input){const r=await fetch('/test-command',{method:'POST',body:JSON.stringify(input)});const v=await r.json();if(v.error)throw Error(v.error);return v.data;}export const command=send;export const businessCommand=v=>send({...v,business:true});export const list=async(type,shared=false)=>(await fetch('/test-list?type='+type+'&shared='+shared)).json();export const watchAccess=(uid,cb)=>{window.accessCallback=cb;queueMicrotask(()=>cb(uid==='owner'));return()=>{};};`,
