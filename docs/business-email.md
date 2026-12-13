@@ -31,7 +31,7 @@ If Google OAuth, required APIs, permissions, indexes or deployment cannot be com
 
 ## Recovering a disappearing Cloud Shell terminal
 
-Run the deployment helper as a child script, not with `source`. Using `set -e` in the interactive shell itself can close that shell after an error. The helper keeps its checkout in the persistent home directory, reuses an enabled client-secret version (without reading its value), and launches the targeted deployment with `nohup` and a persistent log. It uses Node 22 and `--non-interactive`, without `--force`, so an unexpected confirmation/deletion requirement becomes a visible logged error rather than being approved blindly.
+Run the deployment helper as a child script, not with `source`. Using `set -e` in the interactive shell itself can close that shell after an error. The helper keeps its checkout in the persistent home directory, reuses an enabled client-secret version (without reading its value), and launches the targeted deployment with `nohup` and a persistent log. It requests Node 22 for CLI execution and deploys the declared Node 22 Functions runtime. Non-interactive deployment is split: rules/indexes/storage run without `--force`, then only the six mail functions use `--force` to acknowledge Firebase’s newly enabled failure retries. Unrelated function or index deletions are not approved by that acknowledgement.
 
 ```sh
 set +e
@@ -39,10 +39,18 @@ curl -fsSL https://raw.githubusercontent.com/ShootyQ/savemhq/feature/business-gm
 bash ~/deploy-business-mail.sh YOUR_GOOGLE_WEB_CLIENT_ID
 ```
 
+After an interrupted or failed attempt, download the latest helper again and resume the existing installed checkout without cloning, reinstalling or setting the secret again:
+
+```sh
+set +e
+curl -fsSL https://raw.githubusercontent.com/ShootyQ/savemhq/feature/business-gmail/scripts/deploy-business-mail.sh -o ~/deploy-business-mail.sh
+bash ~/deploy-business-mail.sh --resume
+```
+
 If no enabled secret version exists, the setup asks for the saved OAuth client secret at the Firebase prompt before launching deployment. It never prints or fetches that value. The helper starting is not proof that deployment finished. Inspect the persistent log after a minute, and share its final error or completion lines:
 
 ```sh
-tail -n 60 ~/savemhq-mail-deploy.log
+tail -n 80 ~/savemhq-mail-deploy.log
 ```
 
 A later attempt preserves the previous log in a separate `savemhq-mail-previous.*.log` file. The source location and background process ID are saved in `~/savemhq-mail-last-dir.txt` and `~/savemhq-mail-deploy.pid`. Logging survives terminal/editor disconnects; it cannot keep the Cloud Shell VM running if Google stops the VM itself. Do not merge/publish until successful deployment and function status have been verified.
