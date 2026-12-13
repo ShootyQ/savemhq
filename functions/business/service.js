@@ -3,6 +3,8 @@ const F = require('./finance');
 const { paymentProvider } = require('./payments');
 const { syncPortal } = require('../accounting/bridge');
 const crypto = require('node:crypto');
+const Schedule = require('./schedule-model');
+const { createScheduleService } = require('./schedule-service');
 const COLLECTIONS = new Set(['clients', 'estimates', 'jobs', 'visits', 'workers', 'timeEntries', 'expenses', 'changes', 'invoices', 'payments', 'activity', 'templates', 'photos', 'opportunities']);
 const fail = message => { throw new Error(message); };
 const text = (value, max = 4000) => String(value ?? '').trim().slice(0, max);
@@ -18,7 +20,9 @@ function sanitizeSettings(p, uid, existing) {
 const overlaps = (a, b) => a.date === b.date && a.start < b.end && b.start < a.end && a.workerIds.some(w => b.workerIds.includes(w));
 function createService(db, clock = () => new Date().toISOString(), options = {}) {
   const simpleBilling = options.mode === 'billing';
+  const scheduleCommand = createScheduleService(db, clock);
   return async function command(uid, input) {
+    if (!simpleBilling && String(input.action).startsWith('schedule')) return scheduleCommand(uid, input);
     id(uid); id(input.requestId);
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify(input)).digest('hex');
     const root = db.collection(simpleBilling ? 'projectBilling' : 'businesses').doc(uid);
@@ -122,7 +126,23 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
             const visits = await tx.get(root.collection('visits').where('date', '==', data.date));
             const conflict = visits.docs.some(s => s.id !== key && overlaps(data, s.data()));
             if (conflict && p.overrideConflict !== true) fail('Schedule overlaps an assigned helper. Confirm the overlap override to save.');
-            data.overrideConflict = conflict; break;
+            data.overrideConflict = conflict;
+            if (old?.scheduleItemId && old.jobId !== job.id && p.scheduleItemId === undefined) fail('Unlink the visit or explicitly choose a task before changing its job');
+            const phaseId = p.scheduleItemId === undefined ? old?.scheduleItemId || '' : p.scheduleItemId;
+            data.scheduleItemId = phaseId ? id(phaseId) : '';
+            const touchedJobs = [...new Set([...(old?.scheduleItemId ? [old.jobId] : []), ...(phaseId ? [job.id] : [])])];
+            for (const jobId of touchedJobs) {
+              const schedule = await get('schedules', jobId);
+              if (phaseId && jobId === job.id) {
+                const item = schedule.data.items.find(i => i.id === phaseId);
+                if (!item || !Schedule.itemDates(schedule.data, item).includes(data.date)) fail('Linked visit must fall on a task workday. Move the task or unlink the visit first.');
+                const linked = await tx.get(root.collection('visits').where('jobId', '==', jobId));
+                if (linked.docs.filter(v => v.id !== key && v.data().scheduleItemId).length >= 200) fail('Use at most 200 linked visits per project');
+              }
+              const { id: ignored, ...plan } = schedule.data;
+              put(schedule.ref, { ...plan, version: (plan.version || 0) + 1, updatedAt: now });
+            }
+            break;
           }
           case 'timeEntries': {
             if (old) fail('Time entries retain their rate snapshot. Void and create a replacement.');

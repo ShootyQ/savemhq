@@ -30,7 +30,9 @@
     "test:plates:recovery:rules": "firebase emulators:exec --project demo-plate-recovery --config ../firebase.json --only firestore \"node --test test/plates-recovery.emulator.js\"",
     "test:mail": "node --test test/mail.test.js",
     "test:mail:browser": "node test/mail-browser.cjs",
-    "test:mail:rules": "firebase emulators:exec --project demo-business-mail --config ../firebase.json --only firestore,storage \"node --test test/mail-rules.emulator.js\""
+    "test:mail:rules": "firebase emulators:exec --project demo-business-mail --config ../firebase.json --only firestore,storage \"node --test test/mail-rules.emulator.js\"",
+    "test:schedules:browser": "node test/schedule-browser.cjs",
+    "test:schedules:rules": "firebase emulators:exec --project demo-project-schedule --config ../firebase.json --only firestore \"node --test test/schedule-rules.emulator.js\""
   },
   "dependencies": {
     "@slack/web-api": "^7.12.0",
