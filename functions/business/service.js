@@ -3,6 +3,7 @@ const F = require('./finance');
 const { paymentProvider } = require('./payments');
 const { syncPortal } = require('../accounting/bridge');
 const crypto = require('node:crypto');
+const AI = require('../estimate-ai/model');
 const COLLECTIONS = new Set(['clients', 'estimates', 'jobs', 'visits', 'workers', 'timeEntries', 'expenses', 'changes', 'invoices', 'payments', 'activity', 'templates', 'photos', 'opportunities']);
 const fail = message => { throw new Error(message); };
 const text = (value, max = 4000) => String(value ?? '').trim().slice(0, max);
@@ -94,9 +95,16 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
           case 'estimates': {
             if (old && old.status !== 'draft') fail('Issued estimates are immutable. Create a revision.');
             await link('clients', p.clientId);
+            let ai = old?.ai || null;
+            if (p.aiRequestId) {
+              const run = (await get('aiEstimateRuns', p.aiRequestId)).data;
+              if (run.state !== 'completed' || run.clientId !== p.clientId || p.aiResultHash !== run.resultHash || p.aiReviewed !== true) fail('Review the generated scope and prices before saving this AI draft');
+              AI.completeLines(p.lines);
+              ai = { requestId: p.aiRequestId, model: run.model, generatedAt: run.finishedAt, reviewedAt: now, reviewedBy: uid };
+            }
             const totals = F.estimate(p);
             if (totals.lines.some(l => !l.description)) fail('Every scope item needs a description');
-            data = { clientId: id(p.clientId), title: text(p.title, 160), location: text(p.location, 1000), lines: totals.lines, discountCents: totals.discountCents, overheadPercent: totals.overheadPercent, taxPercent: totals.taxPercent, terms: text(p.terms ?? settings.terms), notes: text(p.notes), expiresDate: p.expiresDate ? date(p.expiresDate) : '', status: 'draft', supersedesId: p.supersedesId ? id(p.supersedesId) : '', totals };
+            data = { ...(ai ? { ai } : {}), clientId: id(p.clientId), title: text(p.title, 160), location: text(p.location, 1000), lines: totals.lines, discountCents: totals.discountCents, overheadPercent: totals.overheadPercent, taxPercent: totals.taxPercent, terms: text(p.terms ?? settings.terms), notes: text(p.notes), expiresDate: p.expiresDate ? date(p.expiresDate) : '', status: 'draft', supersedesId: p.supersedesId ? id(p.supersedesId) : '', totals };
             if (!data.title) fail('Job title is required');
             break;
           }

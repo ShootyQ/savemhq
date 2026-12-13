@@ -1,10 +1,11 @@
-import * as API from './api.js?v=accounting-1';
+import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=estimate-ai-1';
+import * as API from './api.js?v=estimate-ai-1';
 import { escape as e, money, preview } from './documents.js?v=accounting-1';
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 const F = window.BusinessFinance;
 const $ = selector => document.querySelector(selector);
-let stopAccessWatch;
-const state = { view: 'Overview', data: {}, settings: {}, timer: null, selected: null, page: 0, calendarMode: 'month', calendarDate: new Date(), form: null, authorized: false, generation: 0 };
+let stopAccessWatch, stopAiWatch, aiSequence=0;
+const state = { aiCaps: null, view: 'Overview', data: {}, settings: {}, timer: null, selected: null, page: 0, calendarMode: 'month', calendarDate: new Date(), form: null, authorized: false, generation: 0 };
 const views = ['Overview', 'Clients', 'Estimates', 'Jobs', 'Calendar', 'Expenses', 'Reports', 'Settings'];
 const all = type => state.data[type] || [];
 const find = (type, id) => all(type).find(r => r.id === id);
@@ -96,10 +97,16 @@ function estimateActions(x) {
   if (x.status === 'accepted') html += x.jobId ? btn('Open job', `data-job="${x.jobId}"`) : btn('Create job', `data-action="convertJob" data-id="${x.id}"`, false);
   return html;
 }
+function aiAction(){return state.aiCaps?.enabled?btn('Draft with AI','data-ai-build')+`<small class="help"> ${state.aiCaps.remaining} / ${state.aiCaps.limit} left this month</small>`:'';}
+async function refreshAiCapabilities(){
+  if(!API.aiEstimate||!state.authorized)return;
+  const uid=API.auth.currentUser?.uid, sequence=++aiSequence;
+  try{const caps=await API.aiEstimate({action:'capabilities'});if(!state.authorized||uid!==API.auth.currentUser?.uid||sequence!==aiSequence||!setAiAccess(caps))return;state.aiCaps=caps;const entry=$('[data-ai-entry]');if(entry)entry.innerHTML=aiAction();}catch{if(sequence!==aiSequence||uid!==API.auth.currentUser?.uid)return;state.aiCaps=null;setAiAccess(null);const entry=$('[data-ai-entry]');if(entry)entry.replaceChildren();}
+}
 function estimates() {
   const x = find('estimates', state.selected);
   if (x) return `<div class="section-head">${btn('← All estimates', 'data-view="Estimates"')}<div class="actions">${estimateActions(x)}</div></div><section class="panel"><p class="eyebrow">${e(x.document?.number || 'Draft estimate')} · ${e(clientName(x.clientId))}</p><h2>${e(x.title)}</h2>${pill(x.status)}${x.decisionDate ? `<p>Decision recorded ${e(x.decisionDate)} · ${e(x.decisionNote)} ${x.evidencePath ? btn('View decision evidence', `data-image="${e(x.evidencePath)}"`) : ''}</p>` : ''}${metrics([['Client total', money(x.totals.totalCents)], ['Direct costs', money(x.totals.directCents)], ['Overhead', money(x.totals.overheadCents)], ['Projected profit', money(x.totals.profitCents)], ['Margin', `${x.totals.marginPercent.toFixed(1)}%`], ['Markup', `${x.totals.markupPercent.toFixed(1)}%`]])}<p class="help">Margin is profit ÷ selling revenue. Markup is profit ÷ total estimated cost. Tax is excluded from both.</p>${x.lines.map(l => row(l.description, `${l.group} · ${l.minutes / 60} hours · Cost ${money(l.directCents)}`, `<strong>${money(l.priceCents)}</strong>`)).join('')}<p class="help">Internal notes: ${e(x.notes)}</p></section>`;
-  return `<section class="panel">${heading('Price the work with confidence', btn('Build estimate', 'data-new="estimates"', false))}${paged(all('estimates'), x => row(x.title, `${clientName(x.clientId)} · ${x.document?.number || 'Draft'} · ${money(x.totals.totalCents)}`, pill(x.status) + btn('Open', `data-estimate="${x.id}"`))) || empty('Know your numbers first', 'Build internal costs and a clear client price in one place.')}</section>`;
+  return `<section class="panel">${heading('Price the work with confidence', `<div class="actions">${btn('Build estimate', 'data-new="estimates"', false)}<span data-ai-entry>${aiAction()}</span></div>`)}${paged(all('estimates'), x => row(x.title, `${clientName(x.clientId)} · ${x.document?.number || 'Draft'} · ${money(x.totals.totalCents)}`, pill(x.status) + btn('Open', `data-estimate="${x.id}"`))) || empty('Know your numbers first', 'Build internal costs and a clear client price in one place.')}</section>`;
 }
 function jobs() {
   const j = find('jobs', state.selected);
@@ -225,6 +232,7 @@ async function saveForm(event) {
         p[field] = form.uploaded[key].path;
       } else if (form.original[field]) p[field] = form.original[field];
     }
+    if(form.type==='estimates'&&form.original.aiRequestId)Object.assign(p,{aiRequestId:form.original.aiRequestId,aiResultHash:form.original.aiResultHash,aiReviewed:form.original.aiReviewed===true});
     p.version = form.original.version || 0;
     if (form.original.supersedesId) p.supersedesId = form.original.supersedesId;
     let request = { action:'save', collection:form.type, id:form.id || undefined, payload:p };
@@ -286,6 +294,7 @@ document.addEventListener('click',async event => {
     if (d.estimate) await navigate('Estimates',d.estimate);
     if (d.job) await navigate('Jobs',d.job);
     if (d.page) { state.page=Number(d.page);render(); }
+    if (d.aiBuild!==undefined) openAiBuilder({API,clients:all('clients'),isAuthorized:()=>state.authorized,onCapabilities:caps=>{state.aiCaps=caps;const entry=$('[data-ai-entry]');if(entry)entry.innerHTML=aiAction();},onUse:async draft=>{await edit('estimates',draft);return $('#editor').open;}});
     if (d.new) await edit(d.new,{}, {clientId:d.clientId || '',jobId:d.jobId || ''});
     if (d.edit) await edit(d.edit,find(d.edit,d.id));
     if (d.syncDesk !== undefined) { target.disabled=true; notice('Syncing Desk actions…'); const result=await API.syncDesk();notice(`Desk actions updated (${result.processed} business records checked).`); }
@@ -331,7 +340,7 @@ $('#close-preview').onclick=()=>$('#preview').close();$('#print-document').oncli
 $('#sign-in').onclick=async()=>{try{await signInWithPopup(API.auth,new GoogleAuthProvider());}catch(err){$('#gate-message').textContent=err.message;}};
 $('#sign-out').onclick=()=>signOut(API.auth);
 onAuthStateChanged(API.auth,async user=>{
-  stopAccessWatch?.();stopAccessWatch=null;
+  stopAccessWatch?.();stopAccessWatch=null;stopAiWatch?.();stopAiWatch=null;aiSequence++;clearAiBuilder();state.aiCaps=null;
   window.BusinessMail?.clear();state.authorized=false;state.generation++;state.data={};state.settings={};state.timer=null;
   const generation=state.generation;
   $('#content').replaceChildren();$('#timer-bar').hidden=true;
@@ -342,8 +351,8 @@ onAuthStateChanged(API.auth,async user=>{
     const allowed=await API.session(user);
     if(generation!==state.generation)return;
     if(!allowed){$('#gate-message').textContent='Your account needs Handyman Business approval. Ask the site administrator to enable it.';return;}
-    state.authorized=true;$('#gate').hidden=true;$('#app').hidden=false;
-    stopAccessWatch=API.watchAccess?.(user.uid,allowed=>{if(!allowed){window.BusinessMail?.clear();state.authorized=false;state.generation++;state.data={};state.timer=null;$('#app').hidden=true;$('#gate').hidden=false;$('#gate-message').textContent='Business access was revoked. Contact the site administrator.';$('#content').replaceChildren();document.querySelectorAll('dialog').forEach(d=>d.close());$('#document').replaceChildren();}});
+    state.authorized=true;refreshAiCapabilities();stopAiWatch=API.watchAiAccess?.(user.uid,refreshAiCapabilities);$('#gate').hidden=true;$('#app').hidden=false;
+    stopAccessWatch=API.watchAccess?.(user.uid,allowed=>{if(!allowed){window.BusinessMail?.clear();aiSequence++;clearAiBuilder();stopAiWatch?.();state.aiCaps=null;state.authorized=false;state.generation++;state.data={};state.timer=null;$('#app').hidden=true;$('#gate').hidden=false;$('#gate-message').textContent='Business access was revoked. Contact the site administrator.';$('#content').replaceChildren();document.querySelectorAll('dialog').forEach(d=>d.close());$('#document').replaceChildren();}});
     const requested=new URLSearchParams(location.search);const view=views.includes(requested.get('view'))?requested.get('view'):'Overview';await navigate(view,requested.get('record'));if(view==='Expenses'&&requested.get('record')){const expense=find('expenses',requested.get('record'));if(expense&&!expense.voided)await edit('expenses',expense);}
   } catch(err){$('#gate-message').textContent=err.message;}
 });

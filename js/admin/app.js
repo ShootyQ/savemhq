@@ -1,4 +1,5 @@
-import * as API from './api.js?v=february-recovery-20261110';
+import { openAddons, clearAddons, hasUnsavedAddons } from './ai-addons.js?v=estimate-ai-1';
+import * as API from './api.js?v=estimate-ai-1';
 const Model=window.AdminModel;
 const Recovery=window.PlateRecovery;
 const $=selector=>document.querySelector(selector);
@@ -60,6 +61,7 @@ function renderEditor(base){
   $('#close-editor').disabled=false;
   $('#person-title').textContent=base.email||'Account access';
   $('#editor-body').innerHTML=`<section class="account-info"><h3>Account information</h3><span id="editor-account-state">${badge(base.status||'pending')}</span><dl><dt>Requested</dt><dd>${escape(formatDate(base.requestedAt))}</dd><dt>Last sign-in</dt><dd id="editor-last-login">${escape(formatDate(base.lastLoginAttemptAt))}</dd><dt>Last reviewed</dt><dd id="editor-reviewed-at">${escape(formatDate(base.reviewedAt))}</dd><dt>Reviewed by</dt><dd id="editor-reviewed-by">${escape(base.reviewedBy||'Not yet reviewed')}</dd></dl></section>${known?`<p class="inline-info"><strong>${isAdmin?'Administrator account':'Auto-approved family account'}</strong><br>This account is automatically approved by existing site rules. Some access is inherited; tools requiring explicit section grants still use the choices below. Denial is unavailable because the next sign-in would approve this account again.</p>`:''}${isAdmin?'<p class="inline-info"><strong>Project Billing</strong> is included for your administrator account only. It is not an assignable section.</p>':''}<fieldset><legend>Section access</legend><p class="muted">Choose what this person should be able to use.</p>${API.ACCESS_SECTIONS.map(s=>`<label class="access-choice"><input type="checkbox" data-section="${escape(s.id)}" ${(base.accessSections||[]).includes(s.id)?'checked':''}><span><strong>${escape(s.label)}</strong><small>${escape(s.description)}</small></span></label>`).join('')}</fieldset><fieldset><legend>Competition player</legend><p class="muted">This assignment applies only to the plate competition.</p><label class="field-label" for="person-player">Player assignment</label><select id="person-player" ${known?'disabled':''}>${[['','Unassigned'],['andy','Andy'],['savannah','Savannah']].map(([value,label])=>`<option value="${value}" ${(known||base.person||'')===value?'selected':''}>${label}</option>`).join('')}</select>${known?'<p class="muted">Player identity is assigned automatically for this account.</p>':''}</fieldset>`;
+  $('#editor-body').insertAdjacentHTML('beforeend',`<fieldset><legend>Business add-ons</legend><p>Manage optional AI estimates and usage allowances separately from section access.</p><button type="button" data-ai-addons>Manage business add-ons</button></fieldset>`);
   renderEditorActions();$('#editor-status').textContent='';$('#editor-status').className='';$('#editor-conflict').hidden=true;$('#reload-person').hidden=true;
   state.editor.initial=JSON.stringify(readDraft());
 }
@@ -106,6 +108,7 @@ document.addEventListener('click',async event=>{
   if(d.page!==undefined){state.page=Number(d.page);renderPeople();}
   if(d.person)openPerson(d.person);
   if(d.accessAction)await save(d.accessAction);
+  if(d.aiAddons!==undefined&&state.editor)await openAddons(state.editor.base.id,state.editor.base.email,API);
   if(d.retryPeople!==undefined)subscribePeople();
   if(d.retryMonths!==undefined)subscribeMonths();
   if(d.recoverFebruary!==undefined){
@@ -130,7 +133,7 @@ document.addEventListener('click',async event=>{
 });
 API.initHeaderAuth({onStateChange:({user,isAdmin})=>{
   if(user&&API.auth.currentUser?.uid!==user.uid)return;
-  state.epoch++;state.authorized=false;stopPeople?.();stopMonths?.();stopPeople=null;stopMonths=null;closeEditor(true);state.busy=false;
+  clearAddons();state.epoch++;state.authorized=false;stopPeople?.();stopMonths?.();stopPeople=null;stopMonths=null;closeEditor(true);state.busy=false;
   state.people=[];state.months=[];state.filter='all';state.search='';state.page=0;state.initialFilter=false;state.monthMessages.clear();state.monthBusy.clear();
   $('#people-search').value='';$('#people-list').replaceChildren();$('#months-list').replaceChildren();$('#people-filters').replaceChildren();$('#people-summary').textContent='';$('#people-pagination').replaceChildren();$('#pending-count').textContent='0';message();
   $('#admin-app').hidden=true;$('#admin-gate').hidden=false;
@@ -138,4 +141,4 @@ API.initHeaderAuth({onStateChange:({user,isAdmin})=>{
   if(!isAdmin||user.email?.toLowerCase()!==API.ADMIN_EMAIL){$('#gate-message').textContent='This workspace is only available to the SavemHQ administrator.';return;}
   state.authorized=true;$('#admin-gate').hidden=true;$('#admin-app').hidden=false;setTab('people');subscribePeople();
 }});
-window.addEventListener('beforeunload',event=>{if(state.editor&&dirty()){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if((state.editor&&dirty())||hasUnsavedAddons()){event.preventDefault();event.returnValue='';}});
