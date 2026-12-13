@@ -29,6 +29,24 @@ The development environment does not have Firebase deployment credentials or a b
 
 If Google OAuth, required APIs, permissions, indexes or deployment cannot be completed, leave this release unpublished and report the blocker; do not work around it by exposing credentials, reusing Desk tokens or sending through an unrelated mailbox.
 
+## Recovering a disappearing Cloud Shell terminal
+
+Run the deployment helper as a child script, not with `source`. Using `set -e` in the interactive shell itself can close that shell after an error. The helper keeps its checkout in the persistent home directory, reuses an enabled client-secret version (without reading its value), and launches the targeted deployment with `nohup` and a persistent log. It uses Node 22 and `--non-interactive`, without `--force`, so an unexpected confirmation/deletion requirement becomes a visible logged error rather than being approved blindly.
+
+```sh
+set +e
+curl -fsSL https://raw.githubusercontent.com/ShootyQ/savemhq/feature/business-gmail/scripts/deploy-business-mail.sh -o ~/deploy-business-mail.sh
+bash ~/deploy-business-mail.sh YOUR_GOOGLE_WEB_CLIENT_ID
+```
+
+If no enabled secret version exists, the setup asks for the saved OAuth client secret at the Firebase prompt before launching deployment. It never prints or fetches that value. The helper starting is not proof that deployment finished. Inspect the persistent log after a minute, and share its final error or completion lines:
+
+```sh
+tail -n 60 ~/savemhq-mail-deploy.log
+```
+
+A later attempt preserves the previous log in a separate `savemhq-mail-previous.*.log` file. The source location and background process ID are saved in `~/savemhq-mail-last-dir.txt` and `~/savemhq-mail-deploy.pid`. Logging survives terminal/editor disconnects; it cannot keep the Cloud Shell VM running if Google stops the VM itself. Do not merge/publish until successful deployment and function status have been verified.
+
 ## Owner workflows
 
 - **Manual invoices:** Email invoice appears in Accounting invoice rows and the portal's client/job invoice lists. The server normalizes portal mirrors to the original invoice so both screens share history. The owner reviews sender, one recipient, subject, body and the PDF before clicking Send. Changing the one-time recipient does not alter the customer record. Paid invoices can be manually sent as records; void/replaced invoices and jobs awaiting invoice replacement are blocked.
