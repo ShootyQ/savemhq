@@ -14,6 +14,7 @@ import {
   addDoc,
   serverTimestamp,
   runTransaction,
+  updateDoc,
   collection,
   doc,
   onSnapshot,
@@ -186,6 +187,15 @@ function plannerActions(uid) {
       throw Error("Your account changed. Reload this page.");
   }
   return {
+    async toggleJobTask(task) {
+      assertSession();
+      const done = task.status !== "done";
+      await updateDoc(doc(db, "workrooms", uid, "tasks", task.id), {
+        status: done ? "done" : "next",
+        completedAt: done ? serverTimestamp() : null,
+        updatedAt: serverTimestamp(),
+      });
+    },
     async addTask(job, title) {
       assertSession();
       await addDoc(collection(db, "workrooms", uid, "tasks"), {

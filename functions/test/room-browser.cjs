@@ -35,7 +35,16 @@ const api = `
 export {auth} from '/js/auth-shared.js';
 export const session=async()=>true,watchAccess=(uid,fn)=>{queueMicrotask(()=>fn(true));return ()=>{}};
 export const record=async(t,id)=>id==='profile'?{name:'Oak Works'}:null;
-export const list=async t=>t==='settings'?[{id:'profile',active:true,startDate:'2025-01-01'}]:[];
+export const list=async t=>{
+ if(location.pathname.endsWith('business.html')){
+ const baseline=window.BusinessFinance.estimate({lines:[{description:'Porcelain tile',materialQuantity:10,materialUnitCostCents:700,priceCents:20000}]});
+ return ({clients:[{id:'c1',name:'Johnson Residence',phone:'555-0123',followUpDate:'2024-01-01'}],
+ jobs:[{id:'j1',clientId:'c1',status:'scheduled',title:'Bathroom remodel',baseline,document:{number:'EST-001'},estimateId:'est'}],
+ visits:[{jobId:'j1',date:'2099-12-01',start:'09:00',end:'12:00',workerIds:['owner']}],
+ estimates:[{id:'est',clientId:'c1',title:'Bathroom remodel',status:'issued',totals:baseline,lines:baseline.lines}],
+ invoices:[{id:'inv',jobId:'j1',clientId:'c1',status:'issued',document:{totalCents:20000,number:'INV-001',dueDate:'2026-10-12'}}]
+ })[t]||[];}
+ return t==='settings'?[{id:'profile',active:true,startDate:'2025-01-01'}]:[];};
 export const aiEstimate=async()=>({enabled:true,remaining:10,used:0,limit:10});
 export const upload=()=>{},imageBlob=()=>{},accountingOptions=async()=>({}),syncDesk=()=>{},watchAiAccess=(uid,fn)=>{queueMicrotask(()=>fn(true));return ()=>{}};
 export const command=async x=>{window.saved=x};
@@ -180,7 +189,60 @@ const mocks = {
     await click("[data-room=New]");
     await click('#room-results a[href*="create=estimates"]');
     await page.locator("#editor[open]").waitFor();
+    await page.selectOption("#editor [name=clientId]", "c1");
+    await page.fill("#editor [name=title]", "Demo job");
+    await page.fill("#editor [name=notes]", "PRIVATE-NOTE");
+    await page.fill("#editor [name=description]", "Paint trim");
+    await page.fill("#editor [name=materialUnitCostCents]", "100");
+    await page.fill("#editor [name=discountCents]", "5");
+    await page.fill("#editor [name=overheadPercent]", "5");
+    await page.fill("#hub-margin", "10");
+    await click("[data-price-margin]");
+    assert.equal(await page.inputValue("#editor [name=priceCents]"), "121.67");
+    await click("[data-customer-preview]");
+    await page.locator("#preview[open]").waitFor();
+    assert.match(await page.innerText("#document"), /116.67/);
+    assert.doesNotMatch(
+      await page.innerText("#document"),
+      /PRIVATE-NOTE|overhead|margin/i,
+    );
+    await click("#close-preview");
     await click("#cancel-editor");
+    await click("#navigation [data-view=Overview]");
+    await page.locator(".hub-card").first().waitFor();
+    await fit();
+    await page.setViewportSize({ width: 1450, height: 950 });
+    await page.screenshot({ path: "/tmp/room-hub.png" });
+    await click("#navigation [data-view=Clients]");
+    await page.fill("[data-filter-customers]", "Johnson");
+    await click("[data-client=c1]");
+    await click("[data-ai-build]");
+    assert.equal(await page.inputValue(".ai-builder [name=clientId]"), "c1");
+    await click("[data-close]");
+    await click("[data-new=visits]");
+    assert.equal(await page.inputValue("#editor [name=jobId]"), "j1");
+    await click("#cancel-editor");
+    await click("[data-job=j1]");
+    await page.locator(".hub-tabs").waitFor();
+    for (const section of [
+      "Schedule",
+      "Materials",
+      "Photos",
+      "Financials",
+      "Documents",
+      "Tasks",
+    ]) {
+      await click("[data-hub-tab=" + section + "]");
+      if (section === "Materials") await click("[data-material-line]");
+    }
+    await page.fill("[data-hub-tasks] input[required]", "Order parts");
+    await click("[data-hub-tasks] button");
+    await page.waitForFunction(() => window.task?.title === "Order parts");
+    await click("[data-hub-tab=Materials]");
+    assert(await page.isChecked("[data-material-line]"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fit();
+
     await page.goto(base + "savemroom.html");
     await page.waitForURL("**/accounting.html?room=1");
     await page.locator(".metrics").waitFor();

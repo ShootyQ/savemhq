@@ -823,3 +823,149 @@
     }
   }
 }
+
+@media screen {
+  .ledger .hub-hero,
+  .ledger .hub-tabs,
+  .ledger .hub-pricing,
+  .ledger #hub-costs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 0 0 18px;
+  }
+  .ledger .hub-hero {
+    justify-content: space-between;
+    border: 1px solid #cbe4dc;
+    background: linear-gradient(105deg, white, #dcfaef);
+    padding: 24px;
+    border-radius: 16px;
+  }
+  .ledger .hub-hero small,
+  .ledger .hub-card span {
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .ledger .hub-hero h2 {
+    font-size: 26px;
+    margin: 4px 0;
+  }
+  .ledger .hub-hero p {
+    margin: 0;
+    max-width: 52ch;
+  }
+  .ledger .hub-cards {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    margin-bottom: 20px;
+  }
+  .ledger .hub-cards .hub-card {
+    display: grid;
+    gap: 6px;
+    text-align: left;
+    padding: 18px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+  .ledger .hub-card strong {
+    font-size: clamp(21px, 2vw, 30px);
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .ledger .hub-card small {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .ledger .hub-card:nth-child(3) {
+    background: #d7f7ea;
+  }
+  .ledger .hub-card:hover {
+    border-color: var(--green);
+  }
+  .ledger .hub-tabs {
+    gap: 5px;
+    padding: 6px;
+    background: #e7eff7;
+    border-radius: 12px;
+  }
+  .ledger .hub-tabs button {
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    flex: 1;
+  }
+  .ledger .hub-tabs [aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  .ledger .hub-filter input {
+    width: 100%;
+    margin: 8px 0 15px;
+  }
+  .ledger .hub-material {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ledger .hub-material input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--green);
+  }
+  .ledger .hub-material small {
+    display: block;
+  }
+  .ledger .hub-material strong {
+    margin-left: auto;
+  }
+  .ledger .hub-material input:checked + span {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .ledger .hub-pricing {
+    margin-top: 20px;
+    padding: 16px;
+    background: #e3f8f1;
+    border-radius: 12px;
+  }
+  .ledger .hub-pricing h3 {
+    margin-right: auto;
+  }
+  .ledger .hub-pricing input {
+    max-width: 130px;
+  }
+  .ledger .hub-pricing small {
+    flex-basis: 100%;
+  }
+  .ledger .hub-pricing [role="alert"] {
+    color: #98221e;
+  }
+  .ledger #hub-costs {
+    font-size: 13px;
+    text-transform: capitalize;
+  }
+  .ledger #hub-costs span {
+    padding: 7px;
+    background: #f1f6fc;
+    border-radius: 7px;
+  }
+  .ledger #scope-lines legend {
+    background: var(--ink);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 7px;
+  }
+  .ledger #scope-lines fieldset {
+    border-color: var(--line);
+    background: #f7fafd;
+  }
+  .ledger #content .grid > div {
+    min-width: 0;
+  }
+}

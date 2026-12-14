@@ -74,6 +74,7 @@ async function photoData(file) {
 export function openAiBuilder({
   API,
   clients,
+  initialClient,
   onUse,
   isAuthorized,
   onCapabilities,
@@ -116,6 +117,8 @@ export function openAiBuilder({
     .join(
       "",
     )}</select></label><label>Pricing location (optional city/state)<input name="region" maxlength="160" placeholder="For example, Minneapolis, MN"></label><label class="wide">Job description<textarea name="description" required maxlength="8000" placeholder="What work needs to be done?"></textarea></label><label class="wide">Measurements and specifications (optional)<textarea name="measurements" maxlength="2000" placeholder="Known dimensions, quantities, materials or constraints"></textarea></label><label class="wide">Photos (optional, up to two)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label></div><div class="ai-photos"></div><p class="help">Generating sends this job information, selected photos and relevant saved work items/rates to OpenAI. Photos are processed temporarily and are not saved as job photos. No message is sent to the customer.</p><p>Checklist building, store searches and drafts each use one allowance slot. Store searches also incur web-search charges.</p><p data-ai-allowance></p><div class="actions"><button type="submit" data-generate>Generate draft</button><button type="button" class="secondary" data-plan-materials>Build materials checklist</button><button type="button" class="secondary" data-check ${pending() ? "" : "hidden"}>Check last generation</button><button type="button" class="secondary" data-close>Close</button></div></form><p data-ai-status role="status" aria-live="polite"></p><section data-ai-result></section>`;
+  if (initialClient && clients.some(c=>!c.archived && c.id===initialClient))
+    current.querySelector('[name="clientId"]').value=initialClient;
   document.body.append(current);
   current.showModal();
   const status = (message, error = false) => {

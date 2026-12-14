@@ -215,6 +215,7 @@ export function mountRoom({ page, user, apps, watch, params, actions }) {
     );
     $('[data-room="Alerts"]').classList.toggle("pending", alerts().length > 0);
     planner?.render();
+    if (page === "Business" && personal) renderJobTasks();
     if (popup.open) fill();
   }
   function fill() {
@@ -375,6 +376,73 @@ export function mountRoom({ page, user, apps, watch, params, actions }) {
         documentUrl,
       })
     : null;
+  // Business and Workroom use the same checklist. Only attach it with both grants.
+  function renderJobTasks() {
+    const node = $("[data-hub-tasks]");
+    if (!node) return;
+    node.hidden = false;
+    if (!node.firstElementChild) {
+      node.innerHTML =
+        '<h2>Job checklist</h2><div data-checks></div><form class="actions"><input aria-label="Job task" placeholder="Add a task" required maxlength="180"><button>Add task</button></form><p role="status"></p>';
+      const form = node.querySelector("form");
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const input = form.querySelector("input"),
+          button = form.querySelector("button");
+        if (!input.value.trim() || button.disabled || closed) return;
+        button.disabled = true;
+        try {
+          await actions.addTask(
+            { id: node.dataset.hubTasks, title: node.dataset.title },
+            input.value.trim(),
+          );
+          input.value = "";
+          node.querySelector("p").textContent = "Task added.";
+        } catch (err) {
+          node.querySelector("p").textContent = err.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+    }
+    const tasks = (data.tasks || []).filter(
+      (t) => t.source === "room-job" && t.projectId === node.dataset.hubTasks,
+    );
+    const list = node.querySelector("[data-checks]");
+    list.innerHTML =
+      tasks
+        .map(
+          (t, i) =>
+            `<label class="hub-material"><input type="checkbox" value="${i}" ${t.status === "done" ? "checked" : ""}><span>${esc(t.title)}</span></label>`,
+        )
+        .join("") || (failures.has("tasks") ? "Tasks unavailable." : "");
+    list.onchange = async (event) => {
+      const input = event.target;
+      if (closed) return;
+      input.disabled = true;
+      try {
+        await actions.toggleJobTask(tasks[Number(input.value)]);
+      } catch (err) {
+        input.checked = !input.checked;
+        node.querySelector("p").textContent = err.message;
+      } finally {
+        input.disabled = false;
+      }
+    };
+  }
+  if (page === "Business" && personal) {
+    const observer = new MutationObserver(renderJobTasks);
+    observer.observe($("#content"), { childList: true });
+    signal.signal.addEventListener("abort", () => {
+      observer.disconnect();
+      const node = $("[data-hub-tasks]");
+      if (node) {
+        node.hidden = true;
+        node.replaceChildren();
+      }
+    });
+    renderJobTasks();
+  }
   // Preserve the preview when following links between the existing applications.
   listen(document, "click", (event) => {
     const a = event.target.closest("a[href]");

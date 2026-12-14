@@ -1,4 +1,4 @@
-# SaveMRoom · Phases 1 and 2
+# SaveMRoom · Phases 1–3
 
 Open `savemroom.html` on a hosted copy of this branch. It uses the existing Firebase project and Google sign-in. Changes made through the existing editors affect real records. Use the browser test for a review with synthetic data.
 
@@ -38,3 +38,15 @@ node functions/test/ai-browser.cjs
 - Drag a visit or personal event to propose a new time in 15-minute increments, or use **Reschedule** on any device. Check the date and time before saving. The business service checks visit versions, crew conflicts and linked workdays. Use the project scheduler for changes to project workdays or published client schedules.
 - Enable the existing Google module in Workroom Settings and connect the account in Connections. The calendar reads the latest synced upcoming events. Use **Sync now** in Connections to refresh. Google events are read-only and limited to the existing summary of up to 150 events over the next 60 days. Google timestamps display in browser local time. Business and personal events keep their saved wall times.
 - No domain, database schema, security rule or function deployment changes are required. Verify the real account configuration and timezone before release.
+
+## Phase 3 · Business Hub
+
+Open `business.html?room=1` with a Business account. The standalone portal remains available at `business.html`.
+
+- The dashboard uses Business records. Contract revenue includes approved changes and excludes tax and cancelled jobs. Projected profit subtracts the revised estimated cost including overhead. Recorded expenses total nonvoided receipts, including unallocated purchases. Unpaid balances cover Business invoices. Use Accounting for the full ledger, standalone invoices and financial reports.
+- Customers supports name, phone, email and address search. Select a customer to schedule visits against active jobs, start estimates, view photos, capture conversation notes, open email history or continue to Accounting. Sending email still requires the existing Gmail configuration and review flow.
+- Open a job for Overview, Schedule, Tasks, Materials, Photos, Financials and Documents. Schedule tasks are available to Business users. Accounts with Desk access also share the Workroom job checklist. Material pickup checkmarks are local to this browser and account. Only recording the purchase affects job costs.
+- Start manually or use the existing AI add-on when enabled. AI material planning and supplier lookup require the applicable permissions and allowance. The optional target margin action replaces selling prices after confirmation. It distributes the required pretax subtotal by direct cost and includes overhead and fixed discount recovery. Review the live figures after editing. Customer preview is marked DRAFT and excludes internal notes and costs.
+- Converting an accepted estimate opens the new job on Schedule. Choose dates and crew before saving a visit. Issuing an invoice opens Financials. Existing payment and Accounting posting rules remain in effect.
+
+The Business browser suite uses an isolated store to exercise issuance, acceptance, conversion, scheduling, invoicing and partial payment. The room browser suite checks the shared interface, mobile sizing, customer context, margin rounding and draft privacy.
