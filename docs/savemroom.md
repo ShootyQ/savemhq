@@ -1,4 +1,4 @@
-# SaveMRoom · Phases 1–3
+# SaveMRoom · Phases 1–4
 
 Open `savemroom.html` on a hosted copy of this branch. It uses the existing Firebase project and Google sign-in. Changes made through the existing editors affect real records. Use the browser test for a review with synthetic data.
 
@@ -50,3 +50,15 @@ Open `business.html?room=1` with a Business account. The standalone portal remai
 - Converting an accepted estimate opens the new job on Schedule. Choose dates and crew before saving a visit. Issuing an invoice opens Financials. Existing payment and Accounting posting rules remain in effect.
 
 The Business browser suite uses an isolated store to exercise issuance, acceptance, conversion, scheduling, invoicing and partial payment. The room browser suite checks the shared interface, mobile sizing, customer context, margin rounding and draft privacy.
+
+## Phase 4 · Accounting and financial reporting
+
+Open `accounting.html?room=1` with an active set of books. The original `accounting.html` route remains available.
+
+- **Overview** shows bank and cash assets as of today, unpaid invoice and bill balances, and year-to-date profit. Open document balances are before unapplied deposits and credits. Credit cards appear separately in the list of accounts. The period follows Accounting’s existing America/Chicago calendar.
+- **Income & expenses** uses the last six calendar months, starting no earlier than the opening date. The current month ends today. Switch between cash and accrual, then select a month for the underlying profit and loss report.
+- **Sales and Purchases** support contact and document number searches and filters for open, overdue, settled or voided records. Matching totals cover only the filtered list. Bank register filters leave the full balance unchanged. Search the chart of accounts by code, name or type.
+- **Reports** includes date shortcuts and custom ranges. Cash or accrual applies to profit and loss and vendor spending. The balance sheet, trial balance, aging reports and ledger use accrual. The top summary always shows profit and loss. Net margin is profit divided by income and is blank when income is nonpositive.
+- Choose **Print / save report** to preview the selected report, then use the browser print dialog. These are internal reports. P&L and general ledger CSV exports are under **Dates, basis & exports**.
+
+Run `node --test functions/test/accounting-service.test.js functions/test/accounting-centers.test.js` for service and center checks. The Accounting browser suite also verifies the shared dashboard against partially paid invoices and bills, all seven report previews, search, mobile layout and unchanged journal count after review.

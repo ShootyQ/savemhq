@@ -114,6 +114,12 @@ function table(headers, rows) {
 function metric(items) {
   return `<div class="metrics">${items.map(([label, value]) => `<div><span class="help">${e(label)}</span><strong>${e(value)}</strong></div>`).join("")}</div>`;
 }
+const books = new URLSearchParams(location.search).get("room")==="1"
+  ? (await import("./workspace.js")).createBooks({
+      state, M, all, e, today, btn, head, activityList, documentRow, setView, renderReports, note
+    })
+  : null;
+
 async function load() {
   const g = state.generation;
   const data = await Promise.all([
@@ -194,6 +200,7 @@ function render() {
   if (state.view === "Settings") renderSettings();
 }
 function renderOverview() {
+  if (books) return books.overview();
   const yearStart = today().slice(0, 4) + "-01-01",
     cashFrom =
       state.settings.startDate > yearStart
@@ -310,6 +317,7 @@ function renderDocuments(kind) {
           return `<tr><td>${e(s.date)}</td><td>${e(d.number)}</td><td>${money(s.amountCents)}</td><td>${s.voided ? "Corrected" : s.depositId ? "Credit / deposit application" : "Recorded payment"}</td><td>${!s.voided && d.source !== "portal" ? btn("Correct payment", `data-void-settlement="${s.id}"`) : d.source === "portal" ? "Managed in handyman portal" : ""}</td></tr>`;
         }),
       )}</section>`;
+  books?.documentTools(kind);
 }
 function centerRole() {
   return state.view === "Vendors" ? "vendor" : "customer";
@@ -321,6 +329,7 @@ function centerUrl(role, id) {
   return `accounting.html?view=${role === "vendor" ? "Vendors" : "Customers"}&record=${encodeURIComponent(id)}`;
 }
 function setView(view, id = "", push = true) {
+  books?.clearFilters();
   state.view =
     view === "Contacts"
       ? "Customers"
@@ -601,6 +610,7 @@ function renderAccounts() {
           `<tr><td class="account-code">${e(a.code)}</td><td>${e(a.name)}${a.bank ? "<small>Bank / cash / card register</small>" : ""}${a.control ? "<small>System control account</small>" : ""}</td><td>${e(a.type)}${a.archived ? " · Archived" : ""}</td><td class="num">${money(a.balanceCents)}</td><td>${btn("Edit", `data-account="${a.id}"`)}</td></tr>`,
       ),
     )}</section>`;
+  books?.accountSearch();
 }
 function renderBanking() {
   const a =
@@ -656,6 +666,7 @@ function renderBanking() {
             `<tr><td>${e(r.date)}</td><td>${money(r.endingBalanceCents)}</td><td>${e(r.status)}</td><td>${r.status === "closed" ? btn("Reopen", `data-reopen="${r.id}"`) : ""}</td></tr>`,
         ),
     )}</section>`;
+  books?.bankTools();
 }
 const actionLabels = {
   initialize: "Books set up",
@@ -782,9 +793,9 @@ function renderReports() {
         ["Income", money(pnl.incomeCents)],
         ["Expenses", money(pnl.expenseCents)],
         ["Profit · " + state.basis, money(pnl.profitCents)],
-        ["Bank balance ≠ profit", "See Banking"],
+        books ? ["Net margin",pnl.incomeCents>0 ? (100*pnl.profitCents/pnl.incomeCents).toFixed(1)+"%" : "—"] : ["Bank balance ≠ profit", "See Banking"],
       ],
-    )}<section class="panel">${head("Profit and loss · " + state.basis)}${table(
+    )}<section class="panel" data-book-report="0">${head("Profit and loss · " + state.basis)}${table(
       ["Account", "Amount"],
       pnl.rows
         .filter((a) => a.amountCents)
@@ -792,7 +803,7 @@ function renderReports() {
           (a) =>
             `<tr><td>${e(a.name)} <small>${e(a.type)}</small></td><td class="num">${money(a.amountCents)}</td></tr>`,
         ),
-    )}</section><div class="accounting-grid"><section class="panel">${head("Balance sheet · accrual")}<p class="help">As of ${e(state.to)}. Includes current retained profit.</p>${table(
+    )}</section><div class="${books?"book-statements":"accounting-grid"}"><section class="panel" data-book-report="1">${head("Balance sheet · accrual")}<p class="help">As of ${e(state.to)}. Includes current retained profit.</p>${table(
       ["Category", "Balance"],
       [
         ["Assets", balanceType("asset")],
@@ -810,13 +821,13 @@ function renderReports() {
         ([label, n]) =>
           `<tr><td>${label}</td><td class="num">${money(n)}</td></tr>`,
       ),
-    )}</section><section class="panel">${head("Spending by vendor · " + state.basis)}${table(
+    )}</section><section class="panel" data-book-report="2">${head("Spending by vendor · " + state.basis)}${table(
       ["Vendor", "Expense"],
       [...vendorTotals].map(
         ([id, n]) =>
           `<tr><td>${e(find("vendors", id)?.name || id)}</td><td>${money(n)}</td></tr>`,
       ),
-    )}</section></div><section class="panel">${head("Trial balance · accrual")}${table(
+    )}</section></div><section class="panel" data-book-report="3">${head("Trial balance · accrual")}${table(
       ["Code / account", "Debit", "Credit"],
       balances.map(
         (a) =>
@@ -827,18 +838,18 @@ function renderReports() {
       ["Payables aging", ap],
     ]
       .map(
-        ([title, r]) =>
-          `<section class="panel">${head(title)}${table(
+        ([title, r], i) =>
+          `<section class="panel" data-book-report="${4+i}">${head(title)}${table(
             ["Document", "Contact", "Due", "Days overdue", "Unpaid"],
             r.rows.map(
               (d) =>
                 `<tr><td>${e(d.number)}</td><td>${e(d.contactName)}</td><td>${e(d.dueDate)}</td><td>${d.daysOverdue}</td><td>${money(d.openCents)}</td></tr>`,
             ),
-          )}<p>${["Current", "1–30", "31–60", "61–90", "90+"].map((label, i) => label + ": " + money(r.buckets[i])).join(" · ")}</p></section>`,
+          )}<p>${["Current", "1–30", "31–60", "61–90", "91+"].map((label, i) => label + ": " + money(r.buckets[i])).join(" · ")}</p></section>`,
       )
       .join(
         "",
-      )}<section class="panel">${head("General ledger · accrual")}${table(
+      )}<section class="panel" data-book-report="6">${head("General ledger · accrual")}${table(
       ["Date", "Journal", "Description", "Account", "Debit", "Credit"],
       all("journals")
         .filter((j) => j.date >= state.from && j.date <= state.to)
@@ -850,6 +861,7 @@ function renderReports() {
           ),
         ),
     )}</section>`;
+  books?.reportTools(ar, ap, pnl);
 }
 function renderSettings() {
   const c = state.settings;
@@ -1647,7 +1659,7 @@ function exportReport(kind) {
     url = URL.createObjectURL(blob),
     a = document.createElement("a");
   a.href = url;
-  a.download = `accounting-${kind}-${state.basis}-${state.from}-${state.to}.csv`;
+  a.download = `accounting-${kind}-${kind === "ledger" ? "accrual" : state.basis}-${state.from}-${state.to}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -2024,6 +2036,7 @@ document.addEventListener("click", (event) => {
   if (!button || state.busy || !state.allowed) return;
   const d = button.dataset;
   try {
+    books?.click(d);
     if (d.view) {
       setView(d.view);
     }
@@ -2132,6 +2145,7 @@ document.addEventListener("click", (event) => {
     }
     if (d.previewStatement !== undefined) statementPreview();
     if (d.reportApply !== undefined) {
+      note();
       const from = $('[name="reportFrom"]').value,
         to = $('[name="reportTo"]').value;
       M.profitLoss(
@@ -2290,6 +2304,8 @@ function clearSession() {
   state.bankId = "";
   state.contactId = "";
   state.centerFilters = {};
+  books?.reset();
+  if (books) state.basis = "accrual";
   state.from = "";
   state.to = "";
   $("#content").replaceChildren();

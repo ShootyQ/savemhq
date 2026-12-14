@@ -969,3 +969,274 @@
     min-width: 0;
   }
 }
+
+@media screen {
+  .ledger.accounting-portal #content {
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger.accounting-portal .accounting-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  .ledger.accounting-portal .accounting-grid > .panel {
+    margin: 0;
+  }
+  .ledger.accounting-portal .metrics {
+    padding: 18px;
+  }
+  .ledger.accounting-portal .metrics strong {
+    font-size: clamp(18px, 2vw, 28px);
+    overflow-wrap: anywhere;
+  }
+  .ledger.accounting-portal .metrics.book-totals {
+    background: none;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .ledger.accounting-portal .book-total {
+    display: grid;
+    gap: 7px;
+    text-align: left;
+    background: white;
+    border: 1px solid var(--line);
+    padding: 18px;
+    border-radius: 14px;
+    min-width: 0;
+    color: var(--ink);
+  }
+  .ledger.accounting-portal .book-total:last-child {
+    background: linear-gradient(120deg, #e2fbf2, #bbf2dd);
+  }
+  .ledger.accounting-portal .book-total:hover {
+    border-color: var(--green);
+  }
+  .book-total span,
+  .book-total small,
+  .book-line small {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .book-toolbar,
+  .book-line,
+  .book-presets {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .book-toolbar,
+  .book-line {
+    justify-content: space-between;
+  }
+  .book-toolbar,
+  .book-presets {
+    margin-bottom: 16px;
+  }
+  .book-toolbar input {
+    flex: 1;
+    min-width: 0;
+    max-width: 330px;
+  }
+  .ledger.accounting-portal .panel [aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  .ledger.accounting-portal .panel .section-head {
+    flex-wrap: wrap;
+  }
+  .ledger.accounting-portal .book-link {
+    color: var(--green);
+    font-weight: 650;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  .book-link:hover {
+    text-decoration: underline;
+  }
+  .book-line {
+    border-top: 1px solid var(--line);
+    padding: 13px 0;
+  }
+  .book-line div {
+    text-align: right;
+    margin-left: auto;
+  }
+  .book-line small {
+    display: block;
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  .book-line .book-late {
+    color: #ac372c;
+  }
+  .book-chart {
+    overflow: auto;
+  }
+  .ledger.accounting-portal .book-month {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    grid-template-columns: 45px minmax(55px, 1.5fr) repeat(3, minmax(75px, 1fr));
+    width: 100%;
+    padding: 10px 0;
+    min-width: 390px;
+    text-align: right;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .ledger.accounting-portal .book-month:first-child {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ledger.accounting-portal button.book-month:hover {
+    background: #edf6fa;
+  }
+  .book-month span:first-child {
+    text-align: left;
+  }
+  .book-month i,
+  .book-aging i {
+    display: block;
+    height: 7px;
+    background: #159478;
+    border-radius: 2px;
+  }
+  .book-month i + i {
+    background: #6887c5;
+    margin-top: 4px;
+  }
+  .book-chart .book-month i.negative {
+    background: #be5848;
+  }
+  .book-chart div.book-month span:nth-child(3) {
+    color: #07654d;
+  }
+  .book-chart div.book-month span:nth-child(4) {
+    color: #385586;
+  }
+  .book-aging {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+    margin: 15px 0;
+  }
+  .book-aging > div {
+    padding: 12px;
+    border-radius: 9px;
+    background: #f4f8fc;
+    overflow-wrap: anywhere;
+  }
+  .book-aging strong {
+    display: block;
+    margin: 6px 0;
+  }
+  .book-aging > div:not(:first-child) i {
+    background: #c97546;
+  }
+  .ledger.accounting-portal .report-controls {
+    background: white;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .ledger.accounting-portal .hub-tabs button {
+    white-space: nowrap;
+  }
+  .ledger.accounting-portal [data-book-report][hidden] {
+    display: none !important;
+  }
+  .ledger.accounting-portal tbody tr:hover {
+    background: #f5fbfd;
+  }
+  @media (max-width: 1200px) {
+    .ledger.accounting-portal .accounting-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ledger.accounting-portal .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .ledger.accounting-portal .book-total {
+      padding: 11px;
+      font-size: 14px;
+    }
+    .ledger.accounting-portal .book-total small {
+      font-size: 12px;
+    }
+    .ledger.accounting-portal .report-controls > * {
+      width: 100%;
+      min-width: 0;
+    }
+    .book-toolbar input {
+      flex-basis: 100%;
+    }
+    .ledger.accounting-portal .book-month {
+      grid-template-columns: 43px repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      min-width: 0;
+      font-size: 12px;
+    }
+    .ledger.accounting-portal .book-month span:nth-child(2) {
+      display: none;
+    }
+  }
+}
+@media screen {
+  .ledger.accounting-portal .book-print-only {
+    display: none;
+  }
+  .ledger.accounting-portal .book-aging + .scroll-table {
+    margin-top: 18px;
+  }
+  .ledger.accounting-portal .book-statements:has(> [hidden] + [hidden]) {
+    display: none;
+  }
+  .ledger.accounting-portal #content tr[hidden] {
+    display: none;
+  }
+  .ledger.accounting-portal .book-toolbar .actions {
+    flex-wrap: wrap;
+  }
+  .ledger.accounting-portal .book-month > span:first-child {
+    white-space: nowrap;
+  }
+}
+@media print {
+  .ledger.accounting-portal .book-aging {
+    display: none;
+  }
+  .ledger.accounting-portal #document table {
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+}
+@media screen {
+  .ledger .book-options summary {
+    cursor: pointer;
+    color: var(--green);
+    font-weight: 650;
+    padding: 10px 0;
+  }
+  .ledger .book-presets {
+    margin-top: 10px;
+  }
+  .ledger.accounting-portal .book-toolbar input {
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 9px 12px;
+  }
+  .ledger.accounting-portal .hub-tabs button {
+    font-size: 14px;
+    padding: 10px;
+  }
+}
