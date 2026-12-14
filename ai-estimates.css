@@ -136,3 +136,21 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+.ai-builder [data-shopping] fieldset {
+  padding: 1rem;
+  margin: 1rem 0;
+  border: 1px solid #d6d5cc;
+  border-radius: 6px;
+  min-width: 0;
+}
+.ai-builder .material-options { display: grid; gap: 0.8rem; }
+.ai-builder .material-options label { overflow-wrap: anywhere; }
+.ai-builder input[type="radio"] { width: auto; }
+.ai-builder input[readonly] { background: #eef1ed; }
+
+.ai-builder label.check input {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}

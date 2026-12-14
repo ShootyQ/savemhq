@@ -577,3 +577,81 @@ test("invalid follow-up sources and oversized answers never consume a generation
   assert.equal(f.calls(), 1);
   assert.equal((await f.send("capabilities")).used, 1);
 });
+
+test("materials checklist and store research share bounded usage but are not estimates", async () => {
+  const f = fixture({generate:async context => ({result: context.mode === "checklist" ? {items:[{name:"Sand",quantity:null,unit:"bags",notes:"Measure depth"}],questions:["Confirm depth"]} : {items:[]}, usage:{inputTokens:20,outputTokens:10}})});
+  const checklist = await f.send("generate", {mode:"checklist"});
+  assert.equal(checklist.result.kind,"checklist");
+  assert.equal(checklist.result.items[0].quantity,null);
+  await assert.rejects(f.send("generate",{mode:"prices",zip:"",shoppingItems:[{name:"Sand",unit:"bags"}]}), /ZIP/);
+  const prices = await f.send("generate",{mode:"prices",zip:"55401",stores:["homeDepot"],shoppingItems:[{name:"Sand",unit:"bags"}]});
+  assert.equal(prices.result.kind,"prices");
+  assert.equal(prices.result.items[0].options.length,0);
+  assert.match(prices.result.items[0].note,/No sourced/);
+  assert.equal((await f.send("capabilities")).used,2);
+  assert.equal((await f.send("capabilities")).materialShoppingSupported,true);
+});
+
+test("store options must match allowed cited URLs and an exact price excerpt", () => {
+  const S = require("../estimate-ai/materials");
+  const context = {...S.input({mode:"prices",zip:"55401",stores:["homeDepot"],shoppingItems:[{name:"Sand",unit:"bag"}]}), evidenceText:"Sand is $7.99 per 50 lb bag."};
+  const url = "https://www.homedepot.com/p/sand";
+  const option = {name:"Sand",package:"50 lb bag",priceCents:799,url,evidence:context.evidenceText};
+  const read = options => S.result({items:[{id:"0",options,note:"Online listing"}]},context,[url],"2026-12-14");
+  assert.equal(read([option]).items[0].options.length,1);
+  assert.equal(read([{...option,priceCents:999}]).items[0].options.length,0);
+  assert.equal(read([{...option,evidence:"Invented $7.99 price"}]).items[0].options.length,0);
+  for (const bad of ["javascript:alert(1)","https://homedepot.com.evil.test/p","http://www.homedepot.com/p/sand","https://www.lowes.com/p/sand"]) {
+    assert.equal(read([{...option,url:bad}]).items[0].options.length,0);
+  }
+  assert.throws(()=>S.input({supplierDomain:"localhost"}),/public supplier/);
+  assert.throws(()=>S.input({shoppingItems:Array(9).fill({name:"Sand",unit:"bag"})}),/eight/);
+});
+
+test("owner-selected package counts and prices replace AI material guesses without duplication", async () => {
+  const f = fixture();
+  const run = await f.send("generate",{materialsConfirmed:true,chosenMaterials:[{name:"50 lb sand",unit:"bag",quantity:2,unitCostCents:799}],materialNotes:"Customer supplies edging"});
+  assert.equal(run.result.lines.length,2);
+  assert.equal(run.result.lines[0].materialQuantity,0);
+  assert.equal(run.result.lines[0].materialUnitCostCents,0);
+  assert.equal(run.result.lines[1].materialQuantity,2);
+  assert.equal(run.result.lines[1].materialUnitCostCents,799);
+  assert.equal(run.job.materialNotes,"Customer supplies edging");
+  const again = await f.send("generate", {sourceRequestId:run.requestId,followUp:"Add hauling"});
+  assert.equal(again.result.lines.length,2);
+  assert.equal(again.result.lines[1].materialUnitCostCents,799);
+  const noPurchases = await f.send("generate",{materialsConfirmed:true,chosenMaterials:[],materialNotes:"All customer supplied"});
+  assert.equal(noPurchases.result.lines[0].materialQuantity,0);
+});
+
+test("web research is domain-filtered, private, cited, and consumed if extraction fails", async () => {
+  const {createProvider} = require("../estimate-ai/provider");
+  const S = require("../estimate-ai/materials");
+  const context = {...S.input({mode:"prices",zip:"55401",stores:["homeDepot"],shoppingItems:[{name:"Sand",unit:"bag"}]}),catalog:[],description:"PRIVATE DESCRIPTION"};
+  const payloads=[];
+  const provider = createProvider({key:()=>"test",model:"test",clientFactory:()=>({responses:{create:async payload=>{
+    payloads.push(payload);
+    if(payloads.length===1) return {output_text:"Sand $7.99 per bag",usage:{input_tokens:30,output_tokens:20},output:[{action:{sources:[{url:"https://www.homedepot.com/p/sand"},{url:"https://evil.test/"}]}}]};
+    throw Object.assign(new Error("Provider detail"),{status:429});
+  }}})});
+  await assert.rejects(provider.generate(context,["data:image/jpeg;base64,bg=="]),error=>error.consumed===true && error.usage.inputTokens===30);
+  assert.deepEqual(payloads[0].tools[0].filters.allowed_domains,["homedepot.com"]);
+  assert.equal(payloads[0].max_tool_calls,6);
+  assert.equal(JSON.stringify(payloads).includes("PRIVATE DESCRIPTION"),false);
+  assert.equal(JSON.stringify(payloads).includes("data:image"),false);
+  assert.equal(payloads[1].input[0].content.length,1);
+  assert.equal(payloads[1].text.format.schema,S.pricesSchema);
+  const f = fixture({generate:async()=>{throw Object.assign(Error("PRIVATE"),{status:429,consumed:true,usage:{inputTokens:30,outputTokens:20}})}});
+  const run = await f.send();
+  assert.equal(run.state,"uncertain");
+  assert.equal((await f.send("capabilities")).used,1);
+  assert.equal(f.calls(),1);
+});
+
+
+test("checklist provenance cannot be used to save an AI estimate", async () => {
+  const f = fixture({generate:async()=>({result:{items:[],questions:[]}})});
+  const checklist = await f.send("generate",{mode:"checklist"});
+  const business = businessService(f.db);
+  await assert.rejects(business("owner",{action:"save",collection:"estimates",id:"draft",requestId:"not-estimate",payload:{clientId:"client",title:"Test",lines:[],aiRequestId:checklist.requestId,aiResultHash:checklist.resultHash,aiReviewed:true}}),/Review/);
+});

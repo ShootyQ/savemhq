@@ -57,6 +57,8 @@ const ai = createService(db, {
       calls++;
       context = value;
       receivedPhotos = photos.length;
+      if (value.mode === "checklist") return {result:{items:[{name:"Paver sand",quantity:null,unit:"bags",notes:"Confirm base depth"},{name:"Landscape edging",quantity:12,unit:"feet",notes:"Check layout"}],questions:["Confirm patio depth"]},usage:{inputTokens:20,outputTokens:20}};
+      if (value.mode === "prices") return {result:{items:[{id:"0",options:[{name:"Paver sand bag",package:"50 lb bag",priceCents:799,url:"https://www.homedepot.com/p/sand",evidence:"Sand is $7.99 per 50 lb bag."}],note:"Online listing"}]},sources:["https://www.homedepot.com/p/sand"],evidenceText:"Sand is $7.99 per 50 lb bag.",usage:{inputTokens:20,outputTokens:20}};
       return { result: raw, usage: { inputTokens: 200, outputTokens: 500 } };
     },
   }),
@@ -220,6 +222,11 @@ const server = http.createServer(async (req, res) => {
         .inputValue(),
       "",
     );
+    await modal().locator('[data-no-materials]').check();
+    assert.equal(await modal().locator('[data-field="materialUnitCostCents"]').inputValue(),"0");
+    assert.equal(await modal().locator('[data-field="materialQuantity"]').inputValue(),"0");
+    await modal().locator('[data-no-materials]').uncheck();
+    assert.equal(await modal().locator('[data-field="materialUnitCostCents"]').inputValue(),"");
     await modal().locator('[data-field="materialUnitCostCents"]').fill("10");
     await modal().getByLabel("I checked the scope").check();
     await page.screenshot({
@@ -297,13 +304,66 @@ const server = http.createServer(async (req, res) => {
       () => document.querySelector(".ai-builder [data-generate]").disabled,
     );
     assert.equal(await page.locator("[data-ai-build]").count(), 0);
+    db.seed("businessFeatureSettings/owner", {version:3,aiEstimates:{enabled:true,monthlyLimit:10}});
+    await page.evaluate(() => window.__aiRefresh());
+    await modal().getByRole("button",{name:"Build materials checklist"}).click();
+    await modal().getByRole("heading",{name:"Materials checklist",exact:true}).waitFor();
+    assert.equal(calls,4);
+    await modal().getByRole("button",{name:"Close",exact:true}).click();
+    await page.reload();
+    await page.getByRole("button",{name:"Draft with AI"}).click();
+    await modal().getByRole("button",{name:"Check last generation",exact:true}).click();
+    await modal().getByRole("heading",{name:"Materials checklist",exact:true}).waitFor();
+    assert.equal(await modal().getByLabel("Job description",{exact:true}).inputValue(),"Another draft");
+    assert.equal(calls,4);
+    const material = index => modal().locator(`[data-material="${index}"]`);
+    await material(0).locator('[data-value="included"]').check();
+    await material(1).locator('[data-value="included"]').check();
+    await material(1).locator('[data-value="supply"]').selectOption("customer");
+    await modal().getByLabel("Job ZIP code",{exact:true}).fill("55401");
+    await modal().locator('[name="store"][value="lowes"]').uncheck();
+    await modal().locator('[name="store"][value="menards"]').uncheck();
+    await modal().getByRole("button",{name:"Find store prices for checked items"}).click();
+    await modal().getByRole("heading",{name:"Online product options"}).waitFor();
+    assert.equal(calls,5);
+    assert.equal(receivedPhotos,0);
+    assert.equal(context.shoppingItems.length,1);
+    assert.deepEqual(context.domains,["homedepot.com"]);
+    await material(0).locator('input[type="radio"][value="0"]').check();
+    await material(0).locator('[data-value="packageQuantity"]').fill("2");
+    await modal().getByLabel("I reviewed which materials").check();
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await modal().evaluate(el=>el.scrollWidth <= el.clientWidth),true);
+    await page.screenshot({path:"/tmp/material-prices-mobile.png",fullPage:true});
+    await modal().getByRole("button",{name:"Generate estimate from checked materials"}).click();
+    await modal().getByRole("heading",{name:"Review AI proposal"}).waitFor();
+    assert.equal(calls,6);
+    assert.equal(context.materialsConfirmed,true);
+    assert.equal(context.chosenMaterials.length,1);
+    assert.match(context.materialNotes,/customer supplied/);
+    const aiLines = modal().locator(".ai-line");
+    assert.equal(await aiLines.count(),2);
+    assert.equal(await aiLines.nth(0).locator('[data-field="materialQuantity"]').inputValue(),"0");
+    assert.equal(await aiLines.nth(1).locator('[data-field="materialUnitCostCents"]').inputValue(),"7.99");
+    assert.equal(await aiLines.nth(1).locator('[data-field="materialQuantity"]').inputValue(),"2");
+    assert.equal(await aiLines.nth(0).locator('[data-no-materials]').isChecked(),true);
+    await aiLines.nth(0).locator('[data-include-ai]').uncheck();
+    assert.equal(await aiLines.nth(0).locator('[data-field="minutes"]').isDisabled(),true);
+    await aiLines.nth(0).locator('[data-include-ai]').check();
+    await modal().getByLabel("I checked the scope").check();
+    await modal().getByRole("button",{name:"Use this draft",exact:true}).click();
+    await modal().waitFor({state:"detached"});
+    await page.locator("#editor").waitFor({state:"visible"});
+    assert.equal([...db.rows.keys()].filter(k=>k.includes("/estimates/") && k.split("/").length === 4).length,1);
+    await page.locator("#cancel-editor").click();
+    await page.getByRole("button",{name:"Draft with AI"}).click();
     await page.evaluate(() => window.__revoke());
     assert.equal(await modal().count(), 0);
     assert.equal(await page.locator("#app").isVisible(), false);
     assert.equal(await page.locator(".ai-photos img").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: manual fallback, add-on grant, two photos, unknown-price review, editable normal draft, private provenance, issue/print isolation, reload recovery, mobile and live revocation",
+      "PASS: manual fallback, add-on grant, two photos, unknown-price review, editable normal draft, private provenance, issue/print isolation, reload recovery, mobile, materials checklist, sourced package prices, no material duplication and live revocation",
     );
   } catch (error) {
     await page.screenshot({

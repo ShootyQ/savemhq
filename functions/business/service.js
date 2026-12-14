@@ -102,7 +102,7 @@ function createService(db, clock = () => new Date().toISOString(), options = {})
             let ai = old?.ai || null;
             if (p.aiRequestId) {
               const run = (await get('aiEstimateRuns', p.aiRequestId)).data;
-              if (run.state !== 'completed' || run.clientId !== p.clientId || p.aiResultHash !== run.resultHash || p.aiReviewed !== true) fail('Review the generated scope and prices before saving this AI draft');
+              if ((run.mode && run.mode !== 'estimate') || run.state !== 'completed' || run.clientId !== p.clientId || p.aiResultHash !== run.resultHash || p.aiReviewed !== true) fail('Review the generated scope and prices before saving this AI draft');
               AI.completeLines(p.lines);
               ai = { requestId: p.aiRequestId, model: run.model, generatedAt: run.finishedAt, reviewedAt: now, reviewedBy: uid };
             }
