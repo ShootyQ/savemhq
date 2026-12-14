@@ -46,6 +46,8 @@ function input(p) {
     description,
     measurements: text(p.measurements || "", 2000),
     region: text(p.region || "", 160),
+    sourceRequestId: p.sourceRequestId ? id(p.sourceRequestId) : "",
+    followUp: text(p.followUp || "", 12000),
     photos,
   };
 }
