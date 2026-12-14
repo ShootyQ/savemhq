@@ -331,7 +331,7 @@ function setView(view, id = "", push = true) {
   state.centerFilters = {};
   if (push) {
     const url = new URL(location.href);
-    url.search = "";
+    url.search = url.searchParams.get("room") === "1" ? "?room=1" : "";
     url.searchParams.set("view", state.view);
     if (id) url.searchParams.set("record", id);
     history.pushState(null, "", url);
@@ -350,7 +350,7 @@ window.addEventListener("popstate", () => {
     (state.form?.dirty && !confirm("Discard unsaved form changes?"))
   ) {
     const url = new URL(location.href);
-    url.search = "";
+    url.search = url.searchParams.get("room") === "1" ? "?room=1" : "";
     url.searchParams.set("view", state.view);
     if (state.contactId) url.searchParams.set("record", state.contactId);
     history.pushState(null, "", url);

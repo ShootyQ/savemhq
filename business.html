@@ -4,6 +4,9 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>Business | SavemHQ</title>
   <link rel="stylesheet" href="business.css"><link rel="stylesheet" href="ai-estimates.css?v=materials-1"><link rel="stylesheet" href="schedule.css?v=schedule-1">
+  <script type="module">
+    if (new URLSearchParams(location.search).get("room") === "1") import("./js/room.js");
+  </script>
 </head>
 <body class="business-portal">
   <section id="gate" class="gate"><p class="eyebrow">SavemHQ · Private workspace</p><h1>Your craft.<br>Your business.</h1><p id="gate-message" role="status">Checking access…</p><button id="sign-in" hidden>Sign in with Google</button><a href="workroom-control.html">Back to The Desk</a></section>
