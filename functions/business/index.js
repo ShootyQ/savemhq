@@ -38,3 +38,20 @@ exports.businessSyncDesk = onCall({ maxInstances: 5, timeoutSeconds: 540 }, asyn
   if(!approval.accessSections.includes('desk') && request.auth.token.email!=='andrewpcarlson85@gmail.com')throw new HttpsError('failed-precondition','Enable The Desk for this account before syncing tasks');
   return deskSync.all(request.auth.uid);
 });
+
+const { onRequest } = require('firebase-functions/v2/https');
+const { publicSchedule } = require('./schedule-service');
+exports.businessPublicSchedule = onRequest({ maxInstances: 10, cors: true, invoker: 'public' }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
+  try {
+    const snapshot = await publicSchedule(admin.firestore(), req.body?.token);
+    if (!snapshot) return res.status(404).json({ error: 'Schedule unavailable. Ask the business for a current link.' });
+    return res.status(200).json(snapshot);
+  } catch (error) {
+    console.error('Public schedule unavailable', { code: error.code || 'unknown' });
+    return res.status(503).json({ error: 'Schedule temporarily unavailable. Please try again.' });
+  }
+});

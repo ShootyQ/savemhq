@@ -70,7 +70,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /businesses/{ownerUid}/{collection}/{recordId} {
-      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "clients", "estimates", "jobs", "visits", "workers", "timeEntries", "expenses", "changes", "invoices", "payments", "activity", "templates", "photos", "opportunities"];
+      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "clients", "estimates", "jobs", "visits", "workers", "timeEntries", "expenses", "changes", "invoices", "payments", "activity", "templates", "photos", "opportunities", "schedules"];
       allow write: if false;
       match /revisions/{revisionId} {
         allow read: if collection == "estimates" && isBusinessOwner(ownerUid);
