@@ -11,6 +11,9 @@ import {
   signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
+  addDoc,
+  serverTimestamp,
+  runTransaction,
   collection,
   doc,
   onSnapshot,
@@ -116,7 +119,14 @@ onAuthStateChanged(auth, async (user) => {
         stop?.();
         stop = null;
       } else if (!stop) {
-        stop = mountRoom({ page, user, apps, params, watch: dataSource(uid) });
+        stop = mountRoom({
+          page,
+          user,
+          apps,
+          params,
+          watch: dataSource(uid),
+          actions: plannerActions(uid),
+        });
       }
     }
     const observer = new MutationObserver(sync);
@@ -138,6 +148,7 @@ onAuthStateChanged(auth, async (user) => {
 function dataSource(uid) {
   return (name, receive, fail) => {
     const single = {
+      google: ["workroomSummaries", uid],
       ai: ["businessFeatureSettings", uid],
       platform: ["businessAiConfig", "platform"],
       books: ["accountingBooks", uid, "settings", "profile"],
@@ -166,5 +177,69 @@ function dataSource(uid) {
       (snap) => receive(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
       fail,
     );
+  };
+}
+
+function plannerActions(uid) {
+  function assertSession() {
+    if (auth.currentUser?.uid !== uid)
+      throw Error("Your account changed. Reload this page.");
+  }
+  return {
+    async addTask(job, title) {
+      assertSession();
+      await addDoc(collection(db, "workrooms", uid, "tasks"), {
+        title,
+        projectId: job.id,
+        source: "room-job",
+        priority: "medium",
+        status: "next",
+        dueDate: null,
+        completedAt: null,
+        notes: job.title.slice(0, 1000),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    },
+    async move(event, date, start, end) {
+      assertSession();
+      const v = event.record;
+      if (event.type === "Visit") {
+        const { command } = await import("./business/api.js");
+        assertSession();
+        return command({
+          action: "save",
+          collection: "visits",
+          id: v.id,
+          requestId: crypto.randomUUID(),
+          payload: {
+            jobId: v.jobId,
+            version: v.version || 0,
+            notes: v.notes || "",
+            workerIds: v.workerIds || [],
+            date,
+            start,
+            end,
+          },
+        });
+      }
+      if (event.type !== "Personal")
+        throw Error("Open the source calendar to change this event.");
+      const ref = doc(db, "workrooms", uid, "calendarEvents", v.id);
+      await runTransaction(db, async (tx) => {
+        const old = (await tx.get(ref)).data();
+        if (
+          !old ||
+          ["date", "time", "endTime", "allDay"].some((k) => old[k] !== v[k])
+        )
+          throw Error("The event changed. Close this window and try again.");
+        tx.update(ref, {
+          date,
+          time: start || null,
+          endTime: end || null,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    },
   };
 }

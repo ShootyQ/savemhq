@@ -12,19 +12,19 @@ export const ensureApprovalRecord=async()=>({status:"approved",accessSections:JS
 const firestore = `
 import {ensureApprovalRecord} from '/js/auth-shared.js';
 export const doc=(...parts)=>parts.slice(-2).join('/'),collection=(...parts)=>parts.at(-1),query=x=>x,where=()=>null;
-export const getDoc=async()=>({exists:()=>true,data:()=>({onboardingComplete:true})});
-export const addDoc=()=>{},deleteDoc=()=>{},setDoc=()=>{},serverTimestamp=()=>{},updateDoc=()=>{};
+export const getDoc=async()=>({exists:()=>true,data:()=>({onboardingComplete:true,enabledModules:["google","tasks"]})});
+export const runTransaction=(_,f)=>f({get:async()=>({data:()=>rows.calendarEvents[0]}),update:(ref,v)=>window.moved=v}),addDoc=(ref,t)=>window.task=t,deleteDoc=()=>{},setDoc=()=>{},serverTimestamp=()=>{},updateDoc=(ref,v)=>window.changed=v;
 const date=new Date().toLocaleDateString('sv-SE');
 const rows={
   tasks:[{id:'t1',title:'Order tile for Johnson',status:'next',priority:'high'}],
-  calendarEvents:[{title:'School drop-off',date,time:'08:00'}],
-  visits:[{date,start:'09:00',jobId:'j1'},{date,start:'13:30',jobId:'j2'}],
-  jobs:[{id:'j1',title:'Johnson bathroom remodel'},{id:'j2',title:'Miller kitchen walkthrough'}],
-  documents:[{id:'inv',number:'INV-012',contactName:'Johnson Bath',balanceCents:245000,dueDate:'2025-03-10',kind:'invoice'},
+  calendarEvents:[{id:'ev1',title:'School drop-off',date,time:'08:00'}],
+  visits:[{id:'v1',date,start:'09:00',end:'12:00',version:2,workerIds:['owner'],jobId:'j1'},{id:'v2',date,start:'13:30',jobId:'j2'}],
+  clients:[{id:'c1',name:'Johnson Residence'}],jobs:[{id:'j1',clientId:'c1',title:'Johnson bathroom remodel'},{id:'j2',title:'Miller kitchen walkthrough'}],
+  documents:[{id:'inv',jobId:'j1',number:'INV-012',contactName:'Johnson Bath',balanceCents:245000,dueDate:'2025-03-10',kind:'invoice'},
     {number:'B-01',balanceCents:82000,dueDate:date,kind:'bill'},{number:'VOID',kind:'invoice',status:'void',balanceCents:500}]
 };
 export function onSnapshot(ref,send){
-  const data={'settings/profile':{active:true},'businessFeatureSettings/owner':{aiEstimates:{enabled:true}},'businessAiConfig/platform':{enabled:true}};
+  const data={'workroomSummaries/owner':{lastSyncAt:{toDate:()=>new Date()},upcomingEvents:[{id:'g1',title:'Google meeting',start:{toDate:()=>new Date(date+'T13:30:00')}}]},'settings/profile':{active:true},'businessFeatureSettings/owner':{aiEstimates:{enabled:true}},'businessAiConfig/platform':{enabled:true}};
   let live=true;
   const emit=value=>{if(live)send({data:()=>value,docs:(rows[ref]||[]).map(row=>({id:row.id,data:()=>row}))})};
   if(ref==='loginApprovals/owner'){window.revoke=()=>emit({status:'approved',accessSections:['desk']});ensureApprovalRecord().then(emit)}
@@ -38,7 +38,7 @@ export const record=async(t,id)=>id==='profile'?{name:'Oak Works'}:null;
 export const list=async t=>t==='settings'?[{id:'profile',active:true,startDate:'2025-01-01'}]:[];
 export const aiEstimate=async()=>({enabled:true,remaining:10,used:0,limit:10});
 export const upload=()=>{},imageBlob=()=>{},accountingOptions=async()=>({}),syncDesk=()=>{},watchAiAccess=(uid,fn)=>{queueMicrotask(()=>fn(true));return ()=>{}};
-export const command=async()=>({});
+export const command=async x=>{window.saved=x};
 `;
 const mocks = {
   "firebase-auth.js":
@@ -86,7 +86,7 @@ const mocks = {
     await page.goto(base + "savemroom.html");
     await page.locator(".room-invoice").waitFor();
     assert.match(await page.locator("#room-day").innerText(), /\$2,450/);
-    assert.equal(await page.locator(".room-event").count(), 3);
+    assert.equal(await page.locator(".room-event").count(), 4);
     assert.equal(
       await page
         .locator("#room-side a[title=Business]")
@@ -94,12 +94,64 @@ const mocks = {
       "rgb(228, 238, 249)",
     );
     await page.screenshot({ path: "/tmp/room-office.png" });
+    await page.evaluate(
+      () => (document.querySelector(".workroom-google-panel").hidden = true),
+    );
+    assert.equal(await page.locator("[data-kind=Google]").count(), 0);
+    await page.evaluate(
+      () => (document.querySelector(".workroom-google-panel").hidden = false),
+    );
+    await page.locator("[data-kind=Google]").waitFor();
     await click("[data-day=week]");
-    assert.equal(await page.locator(".room-date h1").innerText(), "Next 7 days");
+    assert.equal(await page.locator(".room-date h1").innerText(), "This week");
     await click('[data-day="1"]');
     assert.equal(await page.locator(".room-event").count(), 0);
     await click("[data-day=today]");
-    assert.equal(await page.locator(".room-event").count(), 3);
+    assert.equal(await page.locator(".room-event").count(), 4);
+    await click("[data-kind=Google]");
+    assert.equal(await page.locator("[data-plan=move]").count(), 0);
+    await click("[data-kind=Personal]");
+    await click("[data-plan=move]");
+    await page.fill("#room-edit [name=start]", "07:30");
+    await click("#room-edit [type=submit]");
+    await page.waitForFunction(() => window.moved?.time === "07:30");
+    await click("[data-kind=Visit]");
+    assert.match(
+      await page.locator(".plan-detail").innerText(),
+      /Johnson Residence/,
+    );
+    await click("[data-plan=task]");
+    await page.fill("#room-edit [name=title]", "Pick up tile");
+    await click("#room-edit [type=submit]");
+    assert.equal(await page.evaluate(() => window.task.projectId), "j1");
+    await click(".room-task");
+    await page.waitForFunction(() => window.changed?.status === "done");
+    await page
+      .locator("[data-kind=Visit]")
+      .first()
+      .dragTo(page.locator(".plan-day").nth(1), {
+        targetPosition: { x: 24, y: 130 },
+      });
+    await page.locator("#room-edit[open]").waitFor();
+    assert.equal(
+      await page.locator("#room-edit [name=start]").inputValue(),
+      "10:00",
+    );
+    await click("#room-edit [type=submit]");
+    await page.waitForFunction(() => window.saved?.id === "v1");
+    const saved = await page.evaluate(() => window.saved.payload);
+    assert.equal(saved.end, "13:00");
+    assert.deepEqual(saved.workerIds, ["owner"]);
+    assert.equal(saved.version, 2);
+    await click("[data-plan=customize]");
+    await click("#room-edit [name=google]");
+    await click("#room-edit [type=submit]");
+    assert.equal(await page.locator("[data-kind=Google]").count(), 0);
+    await click("[data-plan=expand]");
+    assert.equal(await page.locator(".plan-detail").count(), 0);
+    await click("[data-plan=expand]");
+    await click("[data-day=day]");
+    await click("[data-day=today]");
     await click("[data-room=Collapse]");
     await page.locator("body.room-slim").waitFor();
     await click("[data-room=Settings]");
@@ -140,6 +192,7 @@ const mocks = {
     assert.match(page.url(), /room=1/);
     await page.goto(base + "workroom-control.html?room=1");
     await page.locator(".room-invoice").waitFor();
+    assert.equal(await page.locator("[data-kind=Google]").count(), 0);
     await page.evaluate(() => window.revoke());
     assert.equal(await page.locator(".room-invoice").count(), 0);
     assert.equal(await page.locator("#room-side a[title=Business]").count(), 0);

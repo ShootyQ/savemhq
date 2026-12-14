@@ -1,3 +1,4 @@
+import { createPlanner } from "./room-planner.js";
 import "./business/schedule-model.js";
 
 const paths = {
@@ -76,7 +77,7 @@ const documentUrl = (d) =>
     document: d.id,
   });
 
-export function mountRoom({ page, user, apps, watch, params }) {
+export function mountRoom({ page, user, apps, watch, params, actions }) {
   const work = page === "Workroom",
     business = apps.includes("Business"),
     personal = apps.includes("Workroom");
@@ -86,9 +87,7 @@ export function mountRoom({ page, user, apps, watch, params }) {
   const signal = new AbortController();
   const listen = (el, event, fn) =>
     el.addEventListener(event, fn, { signal: signal.signal });
-  let selected = new Date(),
-    week = false,
-    panel = "",
+  let panel = "",
     closed = false;
   const pref = (key, v) => preference(user.uid, key, v);
   const name = user.displayName || user.email || "My account";
@@ -215,7 +214,7 @@ export function mountRoom({ page, user, apps, watch, params }) {
       data.ai?.aiEstimates?.enabled && data.platform?.enabled
     );
     $('[data-room="Alerts"]').classList.toggle("pending", alerts().length > 0);
-    if (work) renderDay(dashboard, data, selected, week, failures, business);
+    planner?.render();
     if (popup.open) fill();
   }
   function fill() {
@@ -356,18 +355,26 @@ export function mountRoom({ page, user, apps, watch, params }) {
       $("#sign-out, #workroom-sign-out").click();
     } else open(action);
   });
-  listen(dashboard, "click", (event) => {
-    const b = event.target.closest("[data-day]");
-    if (!b) return;
-    const value = b.dataset.day;
-    if (value === "today") {
-      selected = new Date();
-      week = false;
-    } else if (value === "week") week = !week;
-    else selected = shift(selected, Number(value) * (week ? 7 : 1));
-    refresh();
-    dashboard.querySelector('[data-day="' + value + '"]').focus();
-  });
+  const planner = work
+    ? createPlanner({
+        root: dashboard,
+        data,
+        failures,
+        business,
+        pref,
+        actions,
+        listen,
+        esc,
+        icon,
+        day,
+        shift,
+        money,
+        desk,
+        biz,
+        books,
+        documentUrl,
+      })
+    : null;
   // Preserve the preview when following links between the existing applications.
   listen(document, "click", (event) => {
     const a = event.target.closest("a[href]");
@@ -386,7 +393,27 @@ export function mountRoom({ page, user, apps, watch, params }) {
   if (business) ["ai", "platform", "books", "documents"].forEach(subscribe);
   if (work) {
     subscribe("calendarEvents");
-    if (business) ["jobs", "visits", "schedules"].forEach(subscribe);
+    const googlePanel = $(".workroom-google-panel");
+    if (googlePanel) {
+      const syncGoogle = () => {
+        if (!googlePanel.hidden) subscribe("google");
+        else {
+          subscriptions.get("google")?.();
+          subscriptions.delete("google");
+          failures.delete("google");
+          delete data.google;
+        }
+        planner.render();
+      };
+      const observer = new MutationObserver(syncGoogle);
+      observer.observe(googlePanel, {
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+      signal.signal.addEventListener("abort", () => observer.disconnect());
+      syncGoogle();
+    }
+    if (business) ["jobs", "clients", "visits", "schedules"].forEach(subscribe);
   }
   refresh();
   const stopRoute = openRequested(page, params);
@@ -398,6 +425,7 @@ export function mountRoom({ page, user, apps, watch, params }) {
     host.inert = false;
     popup.close();
     shell.remove();
+    planner?.destroy();
     dashboard.remove();
     document.body.classList.remove("ledger", "room-slim");
   };
@@ -457,128 +485,4 @@ function openRequested(page, params) {
   });
   attempt();
   return stop;
-}
-
-function renderDay(root, data, date, week, failures, business) {
-  const first = day(date),
-    last = day(shift(date, week ? 6 : 0)),
-    now = new Date(),
-    today = day(now);
-  const within = (d) => d >= first && d <= last;
-  const jobs = new Map((data.jobs || []).map((j) => [j.id, j.title]));
-  const events = (data.calendarEvents || [])
-    .filter((e) => within(e.date))
-    .map((e) => ({
-      date: e.date,
-      time: e.allDay ? "" : e.time,
-      title: e.title,
-      type: "Personal",
-      url: desk("calendar"),
-    }));
-  const visits = (data.visits || []).filter((v) => within(v.date));
-  for (const v of visits)
-    events.push({
-      date: v.date,
-      time: v.start,
-      title: jobs.get(v.jobId) || "Job visit",
-      type: "Visit",
-      url: biz("Jobs", v.jobId),
-    });
-  for (const plan of data.schedules || [])
-    for (const item of plan.items || []) {
-      for (const d of window.BusinessSchedule.itemDates(plan, item)) {
-        if (
-          within(d) &&
-          !visits.some(
-            (v) =>
-              v.jobId === plan.jobId &&
-              v.scheduleItemId === item.id &&
-              v.date === d,
-          )
-        )
-          events.push({
-            date: d,
-            time: "",
-            title: [jobs.get(plan.jobId), item.title]
-              .filter(Boolean)
-              .join(" · "),
-            type: "Project",
-            url: biz("Schedule", plan.jobId),
-          });
-      }
-    }
-  events.sort((a, b) =>
-    (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")),
-  );
-  const open = (data.documents || [])
-    .filter((d) => d.status !== "void" && d.balanceCents > 0)
-    .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
-  const invoices = open.filter((d) => d.kind === "invoice");
-  const bills = open.filter(
-    (d) =>
-      d.kind === "bill" &&
-      d.dueDate >= today &&
-      d.dueDate <= day(shift(now, 6)),
-  );
-  const total = (rows) =>
-    data.documents ? money(rows.reduce((n, d) => n + d.balanceCents, 0)) : "—";
-  const metric = (title, value, url) =>
-    `<a href="${url}"><span>${title}</span><strong>${value}</strong></a>`;
-  const tasks = (data.tasks || [])
-    .filter((t) => t.status !== "done")
-    .sort(
-      (a, b) =>
-        (a.dueDate?.toMillis?.() ?? Infinity) -
-        (b.dueDate?.toMillis?.() ?? Infinity),
-    );
-  const dateTitle = date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-  const row = (e) => {
-    const d = new Date(e.date + "T" + (e.time || "00:00"));
-    const label = e.time
-      ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-      : "All day";
-    return `<a class="room-event" href="${esc(e.url)}"><time>${week ? d.toLocaleDateString("en-US", { weekday: "short" }) + " " : ""}${label}</time><strong data-kind="${e.type}">${esc(e.title)}<small>${e.type}</small></strong></a>`;
-  };
-  const missing = [
-    "calendarEvents",
-    ...(business ? ["visits", "jobs", "schedules"] : []),
-  ];
-  root.innerHTML = `<div class="room-date"><h1>${week ? "Next 7 days" : first === today ? "Today" : "Agenda"}</h1>
-    <div><button data-day="-1" aria-label="Previous">${icon("Previous")}</button>${dateTitle}<button data-day="1" aria-label="Next">${icon("Next")}</button></div>
-    <div><button data-day="today" aria-pressed="${!week && first === today}">Today</button><button data-day="week" aria-pressed="${week}">Week</button></div></div>
-    ${failures.size ? '<p role="status">Some records could not load. Figures and events may be incomplete.</p>' : ""}
-    <div class="room-metrics">${business ? metric(week ? "Visits this week" : "Scheduled visits", data.visits ? visits.length : "—", biz("Calendar")) : ""}
-    ${business && data.books?.active ? metric("Outstanding invoices", total(invoices), books("Sales")) + metric("Bills due in 7 days", total(bills), books("Purchases")) : metric("Open tasks", data.tasks ? tasks.length : "—", desk("work"))}</div>
-    <div class="room-columns"><article><h2>${icon("Calendar")}Schedule</h2>
-      ${events.map(row).join("") || `<p>${missing.some((k) => failures.has(k)) ? "Schedule unavailable." : missing.every((k) => k in data) ? "No events scheduled." : "Loading schedule…"}</p>`}
-      <a href="${desk("calendar")}">Personal calendar</a> ${business ? ' · <a href="' + biz("Calendar") + '">Business calendar</a>' : ""}</article>
-      <div><article><h2>${icon("Tasks")}Tasks</h2>
-      ${
-        tasks
-          .slice(0, 4)
-          .map(
-            (t) =>
-              `<button class="room-task" data-complete-task="${esc(t.id)}" aria-label="Complete ${esc(t.title)}">${esc(t.title)}</button>`,
-          )
-          .join("") || `<p>${data.tasks ? "No open tasks." : "—"}</p>`
-      }<a href="${desk("work")}">View all tasks</a></article>
-      ${
-        business && data.books?.active
-          ? `<article><h2>${icon("Accounting")}Invoices</h2>${
-              invoices
-                .slice(0, 3)
-                .map(
-                  (d) =>
-                    `<a class="room-invoice" href="${documentUrl(d)}"><span>${esc(d.contactName || d.number)}</span><strong>${money(d.balanceCents)}</strong><small class="${d.dueDate < today ? "late" : ""}">${d.dueDate < today ? "Overdue" : esc(d.dueDate)}</small></a>`,
-                )
-                .join("") ||
-              `<p>${data.documents ? "No open invoices." : "—"}</p>`
-            }<a href="${books("Sales")}">View all invoices</a></article>`
-          : ""
-      }</div>
-    </div>`;
 }

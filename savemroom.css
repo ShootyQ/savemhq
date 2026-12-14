@@ -471,26 +471,6 @@
     font-size: 14px;
     color: var(--ink);
   }
-  #room-day .room-event time {
-    width: 90px;
-    flex: none;
-    font-weight: 500;
-  }
-  .room-event strong {
-    flex: 1;
-    background: #e8edff;
-    border-left: 3px solid #788ae1;
-    padding: 15px;
-    border-radius: 8px;
-  }
-  .room-event [data-kind="Project"] {
-    background: #d9f8eb;
-    border-color: #22a57b;
-  }
-  .room-event [data-kind="Visit"] {
-    background: #deefff;
-    border-color: #468ecf;
-  }
   .room-event small {
     display: block;
     font-weight: 500;
@@ -626,5 +606,220 @@
   #room-shell,
   #room-day {
     display: none !important;
+  }
+}
+
+@media screen {
+  #room-day .room-columns {
+    grid-template-columns: minmax(0, 2.15fr) minmax(278px, 1fr);
+  }
+  #room-day .plan-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #room-day .plan-calendar {
+    padding: 0;
+    overflow: hidden;
+  }
+  .plan-calendar header,
+  .plan-key,
+  .plan-actions,
+  #room-edit form > div {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .plan-calendar header,
+  .plan-key {
+    padding: 15px 18px;
+    font-size: 13px;
+  }
+  #room-day .plan-calendar h2 {
+    margin: 0 auto 0 0;
+    font-size: 18px;
+  }
+  #room-day .plan-calendar header button,
+  #room-day .plan-actions button,
+  #room-day .plan-detail button[data-plan] {
+    border: 1px solid var(--line);
+    padding: 8px;
+    font-size: 14px;
+  }
+  .plan-scroll {
+    overflow: auto;
+    max-height: 72vh;
+  }
+  .plan-grid {
+    display: grid;
+    grid-template-columns: 58px repeat(var(--days), minmax(96px, 1fr));
+    font-size: 13px;
+  }
+  .plan-grid > * {
+    border: 1px solid var(--line);
+    border-width: 1px 1px 0 0;
+    text-align: center;
+  }
+  .plan-grid > b,
+  .plan-grid > span {
+    position: sticky;
+    top: 0;
+    background: white;
+    padding: 10px 0;
+    z-index: 2;
+  }
+  .plan-grid > b.current {
+    background: #d6fae9;
+  }
+  .plan-day,
+  .plan-hours {
+    height: calc(var(--hours) * 64px);
+    position: relative;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 63px,
+      var(--line) 63px 64px
+    );
+  }
+  .plan-grid > .plan-hours {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: white;
+  }
+  .plan-hours small {
+    display: block;
+    height: 64px;
+    padding-top: 5px;
+    font-size: 12px;
+  }
+  #room-day .plan-grid .room-event {
+    --tone: #e9e4ff;
+    --accent: #9270da;
+    display: block;
+    padding: 4px 6px;
+    font-size: 12px;
+    line-height: 1.28;
+    margin: 2px 0;
+    width: 100%;
+    overflow: hidden;
+    background: var(--tone);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  #room-day .plan-grid .room-event[data-kind="Visit"] {
+    --tone: #dceeff;
+    --accent: #478cdb;
+  }
+  #room-day .plan-grid .room-event[data-kind="Project"] {
+    --tone: #dcf7ec;
+    --accent: #11a47d;
+  }
+  #room-day .plan-grid .room-event[data-kind="Google"] {
+    --tone: #fff0d4;
+    --accent: #db891f;
+  }
+  #room-day .plan-grid .room-event[aria-pressed="true"] {
+    outline: 2px solid #0a625b;
+    outline-offset: -2px;
+  }
+  #room-day .plan-grid .room-event:is(:hover, :focus-visible) {
+    filter: brightness(0.96);
+    z-index: 1;
+  }
+  .plan-grid .room-event[draggable="true"] {
+    cursor: grab;
+  }
+  .plan-day .room-event {
+    position: absolute;
+  }
+  .plan-key {
+    border-top: 1px solid var(--line);
+  }
+  .plan-key > *:before {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 6px;
+    background: #efb451;
+    border-radius: 3px;
+  }
+  .plan-key a:before {
+    background: #ae91ed;
+  }
+  .plan-key a[href*="business"]:before {
+    background: #73aef1;
+  }
+  .plan-detail > small {
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+  }
+  #room-day .plan-detail h2 {
+    margin: 8px 0;
+  }
+  .plan-actions {
+    margin-top: 15px;
+  }
+  #room-day .plan-actions a:first-of-type {
+    background: var(--ink);
+    color: white;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  #room-day .room-task[aria-pressed="true"] {
+    text-decoration: line-through;
+    background: transparent;
+    color: var(--muted);
+  }
+  #room-day .room-task[aria-pressed="true"]:before {
+    content: "✓";
+    text-align: center;
+    background: var(--mint);
+  }
+  #room-edit {
+    margin: auto;
+    width: min(410px, 93vw);
+    padding: 22px;
+    color: var(--ink);
+  }
+  #room-edit::backdrop {
+    background: #0c203973;
+  }
+  #room-edit label {
+    display: block;
+    margin: 12px 0;
+  }
+  #room-edit input:not([type="checkbox"]) {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--line);
+    font: inherit;
+    box-sizing: border-box;
+  }
+  #room-edit input[type="checkbox"] {
+    width: auto;
+    margin-right: 10px;
+    accent-color: var(--green);
+  }
+  #room-edit button {
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  #room-edit button[type="button"] {
+    background: white;
+    color: var(--ink);
+  }
+  #room-edit [role="alert"] {
+    color: #98221e;
+  }
+  @media (max-width: 1050px) {
+    #room-day .room-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
