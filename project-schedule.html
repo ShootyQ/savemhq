@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Project schedule</title>
+    <link rel="stylesheet" href="business.css" />
+    <link rel="stylesheet" href="schedule.css?v=schedule-1" />
+  </head>
+  <body class="public-schedule">
+    <main>
+      <div class="preview-actions">
+        <span>Client project schedule</span><button id="refresh">Refresh</button
+        ><button id="print" hidden>Print / Save PDF</button>
+      </div>
+      <p id="status" role="status">Loading your schedule…</p>
+      <article id="schedule" class="client-document"></article>
+    </main>
+    <script
+      type="module"
+      src="js/business/public-schedule.js?v=schedule-1"
+    ></script>
+  </body>
+</html>

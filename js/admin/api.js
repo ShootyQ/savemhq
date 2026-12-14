@@ -48,3 +48,27 @@ export async function restoreFebruary(base){
     return {alreadyRestored:false};
   });
 }
+
+export async function aiConfiguration(uid) {
+  requireAdmin();
+  return runTransaction(db, async tx => {
+    const feature = await tx.get(doc(db,'businessFeatureSettings',uid));
+    const platform = await tx.get(doc(db,'businessAiConfig','platform'));
+    const month = new Date().toISOString().slice(0,7);
+    const usage = await tx.get(doc(db,'businesses',uid,'aiUsage',month));
+    return { feature: feature.data() || { version:0, aiEstimates:{enabled:false,monthlyLimit:100} }, platform:platform.data() || {version:0,enabled:false}, usage:usage.data() || {used:0,inputTokens:0,outputTokens:0}, month };
+  });
+}
+export async function saveAiConfiguration(uid, base, draft, platformOnly=false) {
+  const user=requireAdmin();
+  const limit=Number(draft.monthlyLimit);
+  if(!platformOnly&&(String(draft.monthlyLimit).trim()===''||!Number.isInteger(limit)||limit<0||limit>10000))throw new Error('Use a monthly allowance from 0 to 10000');
+  return runTransaction(db,async tx=>{
+    const ref=platformOnly?doc(db,'businessAiConfig','platform'):doc(db,'businessFeatureSettings',uid);
+    const current=(await tx.get(ref)).data()||{version:0};
+    if(auth.currentUser?.uid!==user.uid)throw new Error('Your sign-in changed');requireAdmin();
+    if((current.version||0)!==base.version)throw new Error('Add-on settings changed. Reload before saving.');
+    const value={version:base.version+1,updatedAt:serverTimestamp(),updatedBy:user.email,...(platformOnly?{enabled:draft.enabled===true}:{aiEstimates:{enabled:draft.enabled===true,monthlyLimit:limit}})};
+    tx.set(ref,value);return value;
+  });
+}

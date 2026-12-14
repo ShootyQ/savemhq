@@ -70,12 +70,43 @@ service cloud.firestore {
       allow write: if false;
     }
     match /businesses/{ownerUid}/{collection}/{recordId} {
-      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "clients", "estimates", "jobs", "visits", "workers", "timeEntries", "expenses", "changes", "invoices", "payments", "activity", "templates", "photos", "opportunities"];
+      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "clients", "estimates", "jobs", "visits", "workers", "timeEntries", "expenses", "changes", "invoices", "payments", "activity", "templates", "photos", "opportunities", "schedules"];
       allow write: if false;
       match /revisions/{revisionId} {
         allow read: if collection == "estimates" && isBusinessOwner(ownerUid);
         allow write: if false;
       }
+    }
+    // Add-ons are separate from login approval / section grants.
+    match /businessFeatureSettings/{ownerUid} {
+      allow read: if isAdmin() || isBusinessOwner(ownerUid);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["aiEstimates", "version", "updatedAt", "updatedBy"])
+        && request.resource.data.aiEstimates.keys().hasOnly(["enabled", "monthlyLimit"])
+        && request.resource.data.aiEstimates.enabled is bool
+        && request.resource.data.aiEstimates.monthlyLimit is int
+        && request.resource.data.aiEstimates.monthlyLimit >= 0
+        && request.resource.data.aiEstimates.monthlyLimit <= 10000
+        && request.resource.data.version is int
+        && request.resource.data.version == (resource == null ? 1 : resource.data.version + 1)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if false;
+    }
+    match /businessAiConfig/{key} {
+      allow read: if isAdmin() || (key == "platform" && request.auth != null && isBusinessOwner(request.auth.uid));
+      allow create, update: if isAdmin() && key == "platform"
+        && request.resource.data.keys().hasOnly(["enabled", "version", "updatedAt", "updatedBy"])
+        && request.resource.data.enabled is bool
+        && request.resource.data.version is int
+        && request.resource.data.version == (resource == null ? 1 : resource.data.version + 1)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if false;
+    }
+    match /businesses/{ownerUid}/{collection}/{recordId} {
+      allow read: if collection in ["aiEstimateRuns", "aiUsage"] && (isAdmin() || isBusinessOwner(ownerUid));
+      allow write: if false;
     }
     function isAuthed() {
       return request.auth != null;

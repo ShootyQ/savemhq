@@ -1,0 +1,122 @@
+.ai-builder {
+  width: min(1050px, 96vw) !important;
+}
+.ai-builder header {
+  border-bottom: 1px solid #ddd;
+  margin-bottom: 1rem;
+}
+.ai-builder form {
+  margin-bottom: 1rem;
+}
+.ai-builder [data-ai-result] {
+  margin-top: 1rem;
+}
+.ai-builder .ai-review-notes {
+  background: #fff2da;
+  border-left: 3px solid #b68032;
+  padding: 1rem;
+  border-radius: 6px;
+  margin: 1rem 0;
+}
+.ai-builder .ai-photos {
+  display: flex;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.ai-builder .ai-photos img {
+  width: 140px;
+  max-height: 140px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.ai-builder [data-ai-status]:not(:empty) {
+  padding: 1rem;
+  background: #e9efe9;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.ai-builder .actions {
+  margin-top: 1rem;
+}
+.ai-builder input[type="checkbox"] {
+  width: auto;
+}
+.ai-builder .ai-line {
+  background: white;
+}
+.ai-builder .ai-line legend {
+  font-size: 0.85rem;
+}
+.ai-builder .ai-review-notes li {
+  overflow-wrap: anywhere;
+}
+.ai-builder p {
+  overflow-wrap: anywhere;
+}
+.person-editor input[type="number"] {
+  max-width: 12rem;
+  padding: 0.5rem;
+}
+.person-editor fieldset > button {
+  margin-top: 0.8rem;
+}
+.ai-addons {
+  padding: 1.6rem !important;
+  box-sizing: border-box;
+}
+.ai-addons button {
+  font: inherit;
+  border: 1px solid #becfc6;
+  background: #2c5544;
+  color: #fff;
+  border-radius: 6px;
+  padding: 0.6rem 0.85rem;
+  cursor: pointer;
+}
+.ai-addons button[data-close],
+.ai-addons button[data-reload] {
+  background: #fff;
+  color: #294739;
+}
+.ai-addons button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.ai-addons .field-label {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+.ai-addons input[type="number"] {
+  font: inherit;
+  border: 1px solid #bed0c4;
+  border-radius: 6px;
+}
+.ai-addons fieldset {
+  padding: 1rem;
+  border: 1px solid #d5dfd7;
+  border-radius: 8px;
+  margin: 1.2rem 0;
+}
+.ai-addons legend {
+  font-weight: 700;
+}
+.ai-addons [data-status]:not(:empty) {
+  padding: 0.8rem;
+  background: #eef4ed;
+  border-radius: 6px;
+}
+.ai-addons .editor-actions {
+  gap: 0.5rem;
+  display: flex;
+}
+.ai-addons h2,
+.ai-addons p {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .ai-builder,
+  .ai-addons {
+    display: none !important;
+  }
+}

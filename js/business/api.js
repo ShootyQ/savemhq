@@ -67,3 +67,10 @@ export async function accountingOptions() {
   const vendors=await getDocs(collection(db,'accountingBooks',auth.currentUser.uid,'vendors'));
   return {settings:snap.data(),accounts:accounts.docs.map(d=>({...d.data(),id:d.id})).filter(a=>a.bank&&!a.archived),vendors:vendors.docs.map(d=>({...d.data(),id:d.id})).filter(v=>!v.archived)};
 }
+
+const invokeEstimateAi = httpsCallable(functions, 'businessEstimateAi', { timeout: 180000 });
+export const aiEstimate = async input => (await invokeEstimateAi(input)).data;
+export const watchAiAccess = (uid, callback) => {
+  const stops = [onSnapshot(doc(db,'businessFeatureSettings',uid),callback,callback),onSnapshot(doc(db,'businessAiConfig','platform'),callback,callback)];
+  return () => stops.forEach(stop=>stop());
+};
