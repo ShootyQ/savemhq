@@ -21,6 +21,7 @@ const publicRun = (run) => ({
   result: run.state === "completed" ? run.result : null,
   resultHash: run.state === "completed" ? run.resultHash : "",
   model: run.model,
+  mode: run.mode || "estimate",
   generatedAt: run.finishedAt || "",
   job: run.job || null,
 });
@@ -112,6 +113,7 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         const lock = (await tx.get(r.collection("aiUsage").doc("lock"))).data();
         return {
           followUpSupported: true,
+          materialShoppingSupported: true,
           featureVersion: a.config.version || 0,
           platformVersion: a.platform.version || 0,
           activeRequestId: lock?.requestId || "",
@@ -182,13 +184,16 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         return { prior };
       }
       if (!a.enabled) fail("AI Estimate Builder is disabled for this business");
+      let chosenMaterials = input.chosenMaterials;
+      let materialsConfirmed = input.materialsConfirmed;
+      let materialNotes = input.materialNotes;
       let previousDraft = null;
       let followUp = input.followUp;
       if (input.sourceRequestId) {
         const source = (
           await tx.get(r.collection("aiEstimateRuns").doc(input.sourceRequestId))
         ).data();
-        if (source?.state !== "completed" || source.clientId !== input.clientId)
+        if (input.mode !== "estimate" || (source?.mode && source.mode !== "estimate") || source?.state !== "completed" || source.clientId !== input.clientId)
           fail("Choose a completed AI draft for the same customer");
         if (!followUp) fail("Answer a question or add a correction first");
         followUp = [source.job?.followUp, followUp]
@@ -199,6 +204,11 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
             "This draft has too many follow-ups. Start a new draft with the confirmed job details.",
           );
         previousDraft = source.result;
+        if (!materialsConfirmed && source.job?.materialsConfirmed) {
+          chosenMaterials = source.job.chosenMaterials || [];
+          materialsConfirmed = true;
+          materialNotes = source.job.materialNotes || "";
+        }
       }
       const client = (
         await tx.get(r.collection("clients").doc(input.clientId))
@@ -222,6 +232,13 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         r.collection("templates").where("archived", "==", false).limit(20),
       );
       const context = {
+        mode: input.mode,
+        shoppingItems: input.shoppingItems,
+        zip: input.zip,
+        domains: input.domains,
+        chosenMaterials,
+        materialsConfirmed,
+        materialNotes,
         followUp,
         previousDraft,
         pricing: M.pricing(settings),
@@ -233,12 +250,16 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         requestId: input.requestId,
         fingerprint,
         clientId: input.clientId,
+        mode: input.mode,
         sourceRequestId: input.sourceRequestId,
         job: {
           description: input.description,
           measurements: input.measurements,
           region: input.region,
           followUp,
+          chosenMaterials,
+          materialsConfirmed,
+          materialNotes,
           hadPhotos: input.photos.length > 0,
         },
         state: "reserved",
@@ -310,11 +331,12 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         photos,
       );
     } catch (error) {
-      const rejected = [400, 401, 403, 404, 413, 422, 429].includes(
+      const rejected = !error.consumed && [400, 401, 403, 404, 413, 422, 429].includes(
         error.status,
       );
       return settle(uid, input.requestId, {
         state: rejected ? "failed" : "uncertain",
+        usage: error.usage,
         release: rejected,
         error: rejected
           ? "The AI service rejected this request. Your allowance was restored. Check configuration or try later."
@@ -323,7 +345,7 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
     }
     let result;
     try {
-      result = M.result(response.result, claim.context);
+      result = M.result(response.result, {...claim.context, sources: response.sources, evidenceText: response.evidenceText, checkedAt: clock()});
     } catch {
       return settle(uid, input.requestId, {
         state: "failed",

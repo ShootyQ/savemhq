@@ -1,6 +1,7 @@
 "use strict";
 const crypto = require("node:crypto");
 const F = require("../business/finance");
+const Materials = require("./materials");
 const fail = (message) => {
   throw new Error(message);
 };
@@ -41,6 +42,7 @@ function input(p) {
     return photo;
   });
   return {
+    ...Materials.input(p),
     requestId: p.requestId,
     clientId: p.clientId,
     description,
@@ -115,6 +117,8 @@ function catalog(rows) {
     .map((t) => ({ id: t.id, ...F.line(t) }));
 }
 function result(raw, context) {
+  if (context.mode && context.mode !== "estimate")
+    return Materials.result(raw, context, context.sources || [], context.checkedAt);
   if (!raw || Object.keys(raw).some((k) => !schema.required.includes(k)))
     fail("AI returned an invalid estimate. Try a smaller scope.");
   const title = text(raw.title, 160);
@@ -171,6 +175,22 @@ function result(raw, context) {
       fail("AI returned invalid review notes");
     return raw[key].map((v) => text(v, 1000));
   };
+  if (context.materialsConfirmed) {
+    // Selected products are authoritative: never count the model's material allowances as well.
+    for (const line of lines) {
+      if (line.templateId && line.materialCents > 0) fail("Choose labor-only saved work items when using the reviewed materials checklist");
+      line.materialQuantity = 0;
+      line.materialUnitCostCents = 0;
+    }
+    for (const item of context.chosenMaterials) lines.push({
+      group: "Materials", description: `${item.name} (${item.unit})`,
+      minutes: 0, costRateCents: 0, materialQuantity: item.quantity,
+      materialUnitCostCents: item.unitCostCents, subcontractCents: 0,
+      travelCents: 0, otherCents: 0, taxable: false, priceCents: null,
+      source: "Owner-selected material — verify package and tax", templateId: "",
+    });
+    if (lines.length > 30) fail("Too many work and material items. Reduce the scope.");
+  }
   return {
     title,
     lines,
