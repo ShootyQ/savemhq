@@ -154,7 +154,7 @@ const server = http.createServer(async (req, res) => {
     assert.equal(calls, 0);
     db.seed("businessFeatureSettings/owner", {
       version: 1,
-      aiEstimates: { enabled: true, monthlyLimit: 2 },
+      aiEstimates: { enabled: true, monthlyLimit: 3 },
     });
     db.seed("businessAiConfig/platform", { version: 1, enabled: true });
     await page.evaluate(() => window.__aiRefresh());
@@ -197,6 +197,19 @@ const server = http.createServer(async (req, res) => {
       await modal().locator("[data-ai-result]").innerText(),
       /AI suggestion/,
     );
+    // Answer questions independently of unresolved price fields in the review form.
+    await modal().getByRole("button", {name: "Update draft with answers"}).click();
+    assert.equal(calls, 1);
+    await modal().getByLabel("Confirm room size", {exact: true}).fill("Room is 6 by 6 feet");
+    await modal().getByLabel("Corrections to assumptions or other details").fill("Homeowner supplies tile");
+    await modal().getByRole("button", {name: "Update draft with answers"}).click();
+    await page.waitForFunction(() => document.querySelector("[data-ai-status]").textContent.startsWith("Draft ready"));
+    assert.equal(calls, 2);
+    assert.equal(receivedPhotos, 2);
+    assert.match(context.followUp, /Room is 6 by 6 feet/);
+    assert.match(context.followUp, /Homeowner supplies tile/);
+    assert.equal(context.previousDraft.title, raw.title);
+    assert.equal([...db.rows.keys()].some(k => k.includes("/estimates/")), false);
     await modal()
       .getByRole("button", { name: "Use this draft", exact: true })
       .click();
@@ -227,7 +240,7 @@ const server = http.createServer(async (req, res) => {
       .click();
     await modal().waitFor({ state: "detached" });
     await page.locator("#editor").waitFor({ state: "visible" });
-    assert.equal(calls, 1);
+    assert.equal(calls, 2);
     await page.locator("#save-record").click();
     await page.waitForFunction(() => !document.querySelector("#editor").open);
     const entries = [...db.rows].filter(([k]) => k.includes("/estimates/"));
@@ -271,11 +284,13 @@ const server = http.createServer(async (req, res) => {
     await modal()
       .getByRole("heading", { name: "Review AI proposal" })
       .waitFor();
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
     assert.equal(await modal().locator("[data-generate]").isDisabled(), true);
+    assert.equal(await modal().locator("[data-revise]").isDisabled(), true);
+    assert.equal(await modal().getByLabel("Job description", {exact:true}).inputValue(), "Another draft");
     db.seed("businessFeatureSettings/owner", {
       version: 2,
-      aiEstimates: { enabled: false, monthlyLimit: 2 },
+      aiEstimates: { enabled: false, monthlyLimit: 3 },
     });
     await page.evaluate(() => window.__aiRefresh());
     await page.waitForFunction(

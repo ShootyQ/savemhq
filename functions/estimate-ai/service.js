@@ -22,6 +22,7 @@ const publicRun = (run) => ({
   resultHash: run.state === "completed" ? run.resultHash : "",
   model: run.model,
   generatedAt: run.finishedAt || "",
+  job: run.job || null,
 });
 function createService(db, provider, clock = () => new Date().toISOString()) {
   const root = (uid) => db.collection("businesses").doc(uid);
@@ -110,6 +111,7 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
           (await tx.get(r.collection("aiUsage").doc(month))).data() || {};
         const lock = (await tx.get(r.collection("aiUsage").doc("lock"))).data();
         return {
+          followUpSupported: true,
           featureVersion: a.config.version || 0,
           platformVersion: a.platform.version || 0,
           activeRequestId: lock?.requestId || "",
@@ -180,6 +182,24 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         return { prior };
       }
       if (!a.enabled) fail("AI Estimate Builder is disabled for this business");
+      let previousDraft = null;
+      let followUp = input.followUp;
+      if (input.sourceRequestId) {
+        const source = (
+          await tx.get(r.collection("aiEstimateRuns").doc(input.sourceRequestId))
+        ).data();
+        if (source?.state !== "completed" || source.clientId !== input.clientId)
+          fail("Choose a completed AI draft for the same customer");
+        if (!followUp) fail("Answer a question or add a correction first");
+        followUp = [source.job?.followUp, followUp]
+          .filter(Boolean)
+          .join("\n\nNext clarification:\n");
+        if (followUp.length > 24000)
+          fail(
+            "This draft has too many follow-ups. Start a new draft with the confirmed job details.",
+          );
+        previousDraft = source.result;
+      }
       const client = (
         await tx.get(r.collection("clients").doc(input.clientId))
       ).data();
@@ -202,6 +222,8 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         r.collection("templates").where("archived", "==", false).limit(20),
       );
       const context = {
+        followUp,
+        previousDraft,
         pricing: M.pricing(settings),
         catalog: M.catalog(
           templates.docs.map((d) => ({ ...d.data(), id: d.id })),
@@ -211,6 +233,14 @@ function createService(db, provider, clock = () => new Date().toISOString()) {
         requestId: input.requestId,
         fingerprint,
         clientId: input.clientId,
+        sourceRequestId: input.sourceRequestId,
+        job: {
+          description: input.description,
+          measurements: input.measurements,
+          region: input.region,
+          followUp,
+          hadPhotos: input.photos.length > 0,
+        },
         state: "reserved",
         month,
         model: provider.model,

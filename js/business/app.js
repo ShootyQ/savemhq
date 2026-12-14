@@ -1,5 +1,5 @@
 import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-1';
-import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=estimate-ai-1';
+import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=estimate-ai-follow-up-1';
 import * as API from './api.js?v=estimate-ai-1';
 import { escape as e, money, preview } from './documents.js?v=accounting-1';
 import { onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';

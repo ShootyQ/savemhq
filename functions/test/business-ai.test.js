@@ -536,3 +536,44 @@ test("unconfigured default labor rate remains blank for explicit owner review", 
   assert.equal(run.result.lines[0].costRateCents, null);
   assert.throws(() => M.completeLines(run.result.lines), /Complete every/);
 });
+
+
+test("follow-ups carry confirmed facts and prior scope through paid, idempotent revisions", async () => {
+  const contexts = [];
+  const f = fixture({ generate: async value => {
+    contexts.push(value);
+    return { result: output(), usage: {inputTokens: 10, outputTokens: 10} };
+  }});
+  const first = await f.send("generate", {requestId: "original"});
+  const revision = {requestId: "revision", sourceRequestId: first.requestId,
+    followUp: "Room is 6 by 6 feet; homeowner supplies tile."};
+  const revised = await f.send("generate", revision);
+  assert.equal(revised.state, "completed");
+  assert.deepEqual(contexts[1].previousDraft, first.result);
+  assert.match(contexts[1].followUp, /homeowner supplies tile/);
+  assert.deepEqual(await f.send("generate", revision), revised);
+  assert.equal(f.calls(), 2);
+  await f.send("generate", {sourceRequestId: revised.requestId, followUp: "Include hauling."});
+  assert.match(contexts[2].followUp, /homeowner supplies tile/);
+  assert.match(contexts[2].followUp, /Include hauling/);
+  const recovered = await f.send("status", {requestId: revised.requestId});
+  assert.equal(recovered.job.description, "Repair bathroom");
+  assert.equal(recovered.job.followUp, revision.followUp);
+  assert.equal((await f.send("capabilities")).used, 3);
+});
+
+test("invalid follow-up sources and oversized answers never consume a generation", async () => {
+  const f = fixture();
+  await assert.rejects(f.send("generate", {sourceRequestId: "missing", followUp: "Answer"}), /completed/);
+  await f.send("generate", {requestId: "original"});
+  await assert.rejects(f.send("generate", {sourceRequestId: "original"}), /Answer a question/);
+  f.db.seed("businesses/owner/clients/other", {name: "Other"});
+  await assert.rejects(f.send("generate", {sourceRequestId: "original", clientId: "other", followUp: "Answer"}), /same customer/);
+  await assert.rejects(f.send("generate", {followUp: "x".repeat(12001)}), /too long/);
+  f.db.seed("businesses/owner/aiEstimateRuns/long", {
+    state: "completed", clientId: "client", job: {followUp: "x".repeat(24000)}
+  });
+  await assert.rejects(f.send("generate", {sourceRequestId: "long", followUp: "Answer"}), /too many follow-ups/);
+  assert.equal(f.calls(), 1);
+  assert.equal((await f.send("capabilities")).used, 1);
+});

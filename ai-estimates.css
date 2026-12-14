@@ -120,3 +120,19 @@
     display: none !important;
   }
 }
+
+.ai-builder .ai-follow-up {
+  padding: 1rem;
+  border: 1px solid #b68032;
+  border-radius: 6px;
+}
+.ai-builder .ai-follow-up label {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+  overflow-wrap: anywhere;
+}
+.ai-builder .ai-follow-up textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
