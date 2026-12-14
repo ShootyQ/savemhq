@@ -1,0 +1,1242 @@
+/* The Ledger theme is scoped to signed-in SaveMRoom pages. */
+@media screen {
+  body.ledger,
+  body.room-entry {
+    --rail: 238px;
+    --ink: #10233c;
+    --muted: #556780;
+    --line: #dce4ed;
+    --mint: #b8f5da;
+    --green: #07654d;
+    --paper: #f5f8fc;
+    --copper: var(--green);
+    --desk-bg: var(--paper);
+    --desk-muted: var(--muted);
+    --desk-line: var(--line);
+    --desk-green: var(--green);
+    --desk-text: var(--ink);
+    --desk-surface: white;
+    --desk-soft: #eaf5f2;
+    background: var(--paper);
+    color: var(--ink);
+    font:
+      15px/1.5 system-ui,
+      sans-serif;
+    margin: 0;
+  }
+  .room-entry {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  .room-entry main {
+    background: white;
+    padding: 3rem;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    max-width: 80vw;
+  }
+  .room-entry h1 {
+    letter-spacing: -0.05em;
+    margin: 0.5rem 0;
+  }
+  .room-entry button {
+    background: var(--mint);
+    color: var(--ink);
+    padding: 0.8rem 1.4rem;
+    border: none;
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 650;
+  }
+  .ledger.room-slim {
+    --rail: 76px;
+  }
+  .ledger {
+    padding: 76px 0 0 var(--rail);
+  }
+  .ledger
+    :is(h1, h2, h3, h4, .card strong, .metrics strong, .workroom-stat strong) {
+    font-family: inherit;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+  }
+  .ledger :is(button, input, select, textarea) {
+    font-family: inherit;
+    border-radius: 8px;
+  }
+  .ledger :is(input, textarea, select) {
+    border-color: #c6d2de;
+    color: var(--ink);
+  }
+  .ledger
+    :is(button, .button):not(
+      .secondary,
+      .quiet,
+      .workroom-check,
+      .workroom-icon-button,
+      .workroom-view-tab,
+      .workroom-button-quiet
+    ) {
+    background: var(--green);
+    color: white;
+  }
+  .ledger
+    :is(.panel, .card, .workroom-panel, .metrics, .workroom-stat, dialog) {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 2px 5px #11284106;
+  }
+  .ledger :is(.panel, .card, .workroom-panel) {
+    padding: clamp(16px, 2vw, 26px);
+    min-width: 0;
+  }
+  .ledger th {
+    background: #f3f7fb;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.035em;
+  }
+  .ledger td,
+  .ledger th {
+    border-color: var(--line);
+  }
+  .ledger :focus-visible {
+    outline: 3px solid #408cea;
+    outline-offset: 2px;
+  }
+  .ledger :is(.workspace, .workroom-control-shell) {
+    margin: 0 auto;
+    padding: 20px clamp(16px, 3vw, 48px) 56px;
+    width: 100%;
+    max-width: 1600px;
+    box-sizing: border-box;
+  }
+  .ledger .workspace {
+    padding-top: 8px;
+  }
+  .ledger .topbar {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+  }
+  .ledger .topbar h1 {
+    font-size: 32px;
+  }
+  .ledger .topbar .eyebrow,
+  .ledger .sidebar :is(.brand, .eyebrow, footer),
+  .ledger .workroom-control-header,
+  .ledger #workroom-today-stats {
+    display: none;
+  }
+  .ledger #app > .sidebar {
+    position: static;
+    background: none;
+    width: 100%;
+    padding: 18px clamp(16px, 3vw, 48px) 6px;
+    margin: auto;
+    max-width: 1600px;
+  }
+  .ledger :is(#navigation, .workroom-view-nav) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0 0 12px;
+    max-width: 100%;
+  }
+  .ledger :is(#navigation button, .workroom-view-nav .workroom-view-tab) {
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 12px;
+    font: 600 14px system-ui;
+    border: 0;
+    min-width: 0;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  .ledger
+    :is(#navigation button, .workroom-view-nav .workroom-view-tab):is(
+      :hover,
+      [aria-current="page"],
+      .is-active
+    ) {
+    color: var(--ink);
+    background: #e0eaf4;
+  }
+  .ledger #workroom-control > p[data-owner-only] {
+    display: inline-block;
+    margin: 0 0.5rem 0.5rem 0;
+  }
+  .ledger #workroom-control > p[hidden] {
+    display: none;
+  }
+  .ledger #workroom-notice:empty {
+    display: none;
+  }
+  .ledger #room-shell [hidden] {
+    display: none !important;
+  }
+  #room-shell *,
+  #room-day * {
+    box-sizing: border-box;
+  }
+  #room-shell svg,
+  #room-day svg {
+    flex: none;
+  }
+  #room-shell :is(a, button),
+  #room-day button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: 600 15px/1.4 system-ui;
+    text-align: left;
+    padding: 11px;
+    text-decoration: none;
+    letter-spacing: 0;
+  }
+  #room-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    z-index: 31;
+    background: linear-gradient(160deg, #142f50, #0b1e35 70%);
+    color: #e4eef9;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow: auto;
+  }
+  #room-shell #room-side a {
+    transition: background-color 120ms;
+    color: #e4eef9 !important;
+  }
+  #room-shell #room-side a[aria-current="page"] {
+    color: #0e2c37 !important;
+  }
+  #room-side nav {
+    display: grid;
+    gap: 5px;
+  }
+  #room-side nav + nav {
+    border-top: 1px solid #ffffff2a;
+    padding-top: 20px;
+  }
+  #room-side footer {
+    margin-top: auto;
+  }
+  #room-side footer button {
+    width: 100%;
+  }
+  #room-side footer b {
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--mint);
+    color: var(--ink);
+    font-size: 13px;
+    min-width: 30px;
+    height: 30px;
+  }
+  #room-side span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #room-side :is(a, button):hover {
+    background: #ffffff17;
+  }
+  #room-side [aria-current="page"] {
+    background: var(--mint);
+    color: #0e2c37;
+  }
+  .room-brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+  }
+  .room-brand img {
+    width: 34px;
+  }
+  #room-shell .room-brand strong {
+    color: white;
+    letter-spacing: -0.045em;
+    font-size: 20px;
+  }
+  #room-shell .room-brand button {
+    margin-left: auto;
+    padding: 6px;
+    background: #ffffff16;
+  }
+  #room-shell
+    :is(
+      .room-brand,
+      #room-bar button:not([data-room="Search"], [data-room="New"])
+    )
+    span {
+    display: none;
+  }
+  .room-slim #room-side :is(span, .room-brand strong, .room-brand img) {
+    display: none;
+  }
+  .room-slim #room-side :is(a, button) {
+    justify-content: center;
+    margin: auto;
+    width: 100%;
+  }
+  .room-slim .room-brand button {
+    transform: rotate(180deg);
+  }
+  #room-bar {
+    display: flex;
+    align-items: center;
+    position: fixed;
+    inset: 0 0 auto var(--rail);
+    background: white;
+    border-bottom: 1px solid var(--line);
+    height: 76px;
+    padding: 0 3vw;
+    gap: 18px;
+    z-index: 25;
+  }
+  #room-bar strong {
+    font-size: 23px;
+    letter-spacing: -0.04em;
+  }
+  #room-bar button[data-room="Menu"] {
+    display: none;
+  }
+  #room-bar button[data-room="Search"] {
+    margin: auto;
+    background: #f7f9fc;
+    border: 1px solid var(--line);
+    width: min(40vw, 530px);
+    color: var(--muted);
+    font-weight: 400;
+  }
+  #room-bar button[data-room="New"],
+  #room-day [aria-pressed="true"] {
+    background: var(--mint);
+    color: #0d3836;
+  }
+  #room-bar button.pending {
+    position: relative;
+  }
+  #room-bar button.pending:after {
+    content: "";
+    position: absolute;
+    right: 8px;
+    top: 6px;
+    border: 2px solid white;
+    border-radius: 50%;
+    width: 8px;
+    height: 8px;
+    background: #da5742;
+  }
+  #room-shell :is(button, a):hover,
+  #room-day :is(button, a):hover {
+    background-color: #e6eff8;
+  }
+  #room-dialog {
+    width: min(510px, 94vw);
+    margin: auto;
+    max-height: 80dvh;
+    padding: 22px;
+    color: var(--ink);
+    background: white;
+    box-shadow: 0 18px 80px #10233c22;
+  }
+  #room-dialog::backdrop {
+    background: #0b1e3566;
+  }
+  #room-dialog header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  #room-dialog h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+  #room-dialog :is(input, select) {
+    font: inherit;
+    width: 100%;
+    background: white;
+    padding: 11px;
+    border: 1px solid #c3cfdf;
+    margin: 6px 0;
+  }
+  #room-results a {
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+  }
+  #room-results small {
+    color: var(--muted);
+    text-align: right;
+  }
+  #room-day {
+    margin: 20px 0;
+  }
+  #room-day :is(h1, h2) {
+    font-family: system-ui;
+    margin: 0;
+    font-weight: 700;
+  }
+  #room-day h1 {
+    font-size: 35px;
+  }
+  #room-day h2 {
+    font-size: 21px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+  #room-day a {
+    text-decoration: none;
+    color: var(--green);
+    font-weight: 600;
+  }
+  #room-day .room-date,
+  #room-day .room-date div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  #room-day .room-date div:last-child {
+    margin-left: auto;
+    gap: 2px;
+  }
+  #room-day .room-date button {
+    padding: 9px;
+    background: white;
+    border: 1px solid var(--line);
+  }
+  #room-day .room-date [aria-pressed="true"] {
+    background: var(--mint);
+  }
+  .room-metrics,
+  .room-columns,
+  .room-columns > div {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+  }
+  .room-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin: 20px 0;
+  }
+  #room-day .room-metrics a,
+  .room-columns article {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    color: var(--ink);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #room-day .room-metrics a:nth-child(2) {
+    background: linear-gradient(125deg, #def9ee, #baf3dc);
+  }
+  .room-metrics strong {
+    display: block;
+    font-size: 30px;
+    letter-spacing: -0.045em;
+  }
+  .room-columns {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: start;
+  }
+  #room-day .room-event,
+  #room-day .room-invoice,
+  #room-day .room-task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .room-event small {
+    display: block;
+    font-weight: 500;
+  }
+  #room-day .room-task {
+    width: 100%;
+    padding: 6px 0;
+    font-weight: 500;
+  }
+  .room-task:before {
+    content: "";
+    border: 1px solid #8395ac;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    flex: none;
+  }
+  .room-invoice strong {
+    margin-left: auto;
+  }
+  .room-invoice small {
+    background: #edf2f8;
+    padding: 4px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .room-invoice .late {
+    background: #ffe1de;
+    color: #932c29;
+  }
+  #room-shade {
+    position: fixed;
+    inset: 0;
+    background: #0b1e3566;
+    z-index: 30;
+  }
+  @media (max-width: 1050px) {
+    .room-columns {
+      grid-template-columns: 1fr;
+    }
+    .ledger .workroom-today-layout,
+    .ledger .workroom-work-grid {
+      grid-template-columns: 1fr;
+    }
+    #room-bar {
+      gap: 6px;
+    }
+  }
+  @media (max-width: 760px) {
+    body.ledger {
+      padding: 62px 0 0;
+      --rail: 0px;
+    }
+    #room-bar {
+      height: 62px;
+      padding: 0 10px;
+      gap: 2px;
+    }
+    #room-bar strong {
+      font-size: 18px;
+      margin-right: auto;
+    }
+    #room-bar button[data-room="Menu"] {
+      display: flex;
+    }
+    #room-bar button[data-room="Search"] {
+      width: auto;
+      background: none;
+      border: 0;
+      margin: 0;
+    }
+    #room-bar button[data-room="Search"] span {
+      display: none;
+    }
+    #room-bar button {
+      padding: 10px;
+      gap: 4px;
+    }
+    #room-side {
+      width: min(282px, 88vw);
+      display: none;
+    }
+    #room-shell.drawer #room-side {
+      display: flex;
+    }
+    .ledger :is(#navigation, .workroom-view-nav) {
+      flex-wrap: nowrap;
+      overflow: auto;
+    }
+    .ledger :is(#navigation button, .workroom-view-nav .workroom-view-tab) {
+      flex: none;
+    }
+    .room-metrics {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    #room-day .room-metrics a {
+      padding: 12px;
+      font-size: 13px;
+    }
+    .room-metrics a:nth-child(3) {
+      grid-column: 1/-1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .room-metrics strong {
+      font-size: 21px;
+    }
+    .room-columns article {
+      padding: 14px;
+    }
+    #room-day .room-date div {
+      font-size: 14px;
+      gap: 6px;
+    }
+    #room-day .room-date div:last-child {
+      margin: 0;
+    }
+    #room-day .room-date h1 {
+      width: 100%;
+      font-size: 28px;
+    }
+    #room-day .room-event time {
+      width: 70px;
+    }
+    .room-event strong {
+      padding: 10px;
+    }
+  }
+}
+@media print {
+  #room-shell,
+  #room-day {
+    display: none !important;
+  }
+}
+
+@media screen {
+  #room-day .room-columns {
+    grid-template-columns: minmax(0, 2.15fr) minmax(278px, 1fr);
+  }
+  #room-day .plan-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #room-day .plan-calendar {
+    padding: 0;
+    overflow: hidden;
+  }
+  .plan-calendar header,
+  .plan-key,
+  .plan-actions,
+  #room-edit form > div {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .plan-calendar header,
+  .plan-key {
+    padding: 15px 18px;
+    font-size: 13px;
+  }
+  #room-day .plan-calendar h2 {
+    margin: 0 auto 0 0;
+    font-size: 18px;
+  }
+  #room-day .plan-calendar header button,
+  #room-day .plan-actions button,
+  #room-day .plan-detail button[data-plan] {
+    border: 1px solid var(--line);
+    padding: 8px;
+    font-size: 14px;
+  }
+  .plan-scroll {
+    overflow: auto;
+    max-height: 72vh;
+  }
+  .plan-grid {
+    display: grid;
+    grid-template-columns: 58px repeat(var(--days), minmax(96px, 1fr));
+    font-size: 13px;
+  }
+  .plan-grid > * {
+    border: 1px solid var(--line);
+    border-width: 1px 1px 0 0;
+    text-align: center;
+  }
+  .plan-grid > b,
+  .plan-grid > span {
+    position: sticky;
+    top: 0;
+    background: white;
+    padding: 10px 0;
+    z-index: 2;
+  }
+  .plan-grid > b.current {
+    background: #d6fae9;
+  }
+  .plan-day,
+  .plan-hours {
+    height: calc(var(--hours) * 64px);
+    position: relative;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 63px,
+      var(--line) 63px 64px
+    );
+  }
+  .plan-grid > .plan-hours {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: white;
+  }
+  .plan-hours small {
+    display: block;
+    height: 64px;
+    padding-top: 5px;
+    font-size: 12px;
+  }
+  #room-day .plan-grid .room-event {
+    --tone: #e9e4ff;
+    --accent: #9270da;
+    display: block;
+    padding: 4px 6px;
+    font-size: 12px;
+    line-height: 1.28;
+    margin: 2px 0;
+    width: 100%;
+    overflow: hidden;
+    background: var(--tone);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  #room-day .plan-grid .room-event[data-kind="Visit"] {
+    --tone: #dceeff;
+    --accent: #478cdb;
+  }
+  #room-day .plan-grid .room-event[data-kind="Project"] {
+    --tone: #dcf7ec;
+    --accent: #11a47d;
+  }
+  #room-day .plan-grid .room-event[data-kind="Google"] {
+    --tone: #fff0d4;
+    --accent: #db891f;
+  }
+  #room-day .plan-grid .room-event[aria-pressed="true"] {
+    outline: 2px solid #0a625b;
+    outline-offset: -2px;
+  }
+  #room-day .plan-grid .room-event:is(:hover, :focus-visible) {
+    filter: brightness(0.96);
+    z-index: 1;
+  }
+  .plan-grid .room-event[draggable="true"] {
+    cursor: grab;
+  }
+  .plan-day .room-event {
+    position: absolute;
+  }
+  .plan-key {
+    border-top: 1px solid var(--line);
+  }
+  .plan-key > *:before {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 6px;
+    background: #efb451;
+    border-radius: 3px;
+  }
+  .plan-key a:before {
+    background: #ae91ed;
+  }
+  .plan-key a[href*="business"]:before {
+    background: #73aef1;
+  }
+  .plan-detail > small {
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+  }
+  #room-day .plan-detail h2 {
+    margin: 8px 0;
+  }
+  .plan-actions {
+    margin-top: 15px;
+  }
+  #room-day .plan-actions a:first-of-type {
+    background: var(--ink);
+    color: white;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  #room-day .room-task[aria-pressed="true"] {
+    text-decoration: line-through;
+    background: transparent;
+    color: var(--muted);
+  }
+  #room-day .room-task[aria-pressed="true"]:before {
+    content: "✓";
+    text-align: center;
+    background: var(--mint);
+  }
+  #room-edit {
+    margin: auto;
+    width: min(410px, 93vw);
+    padding: 22px;
+    color: var(--ink);
+  }
+  #room-edit::backdrop {
+    background: #0c203973;
+  }
+  #room-edit label {
+    display: block;
+    margin: 12px 0;
+  }
+  #room-edit input:not([type="checkbox"]) {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--line);
+    font: inherit;
+    box-sizing: border-box;
+  }
+  #room-edit input[type="checkbox"] {
+    width: auto;
+    margin-right: 10px;
+    accent-color: var(--green);
+  }
+  #room-edit button {
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  #room-edit button[type="button"] {
+    background: white;
+    color: var(--ink);
+  }
+  #room-edit [role="alert"] {
+    color: #98221e;
+  }
+  @media (max-width: 1050px) {
+    #room-day .room-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@media screen {
+  .ledger .hub-hero,
+  .ledger .hub-tabs,
+  .ledger .hub-pricing,
+  .ledger #hub-costs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 0 0 18px;
+  }
+  .ledger .hub-hero {
+    justify-content: space-between;
+    border: 1px solid #cbe4dc;
+    background: linear-gradient(105deg, white, #dcfaef);
+    padding: 24px;
+    border-radius: 16px;
+  }
+  .ledger .hub-hero small,
+  .ledger .hub-card span {
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .ledger .hub-hero h2 {
+    font-size: 26px;
+    margin: 4px 0;
+  }
+  .ledger .hub-hero p {
+    margin: 0;
+    max-width: 52ch;
+  }
+  .ledger .hub-cards {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    margin-bottom: 20px;
+  }
+  .ledger .hub-cards .hub-card {
+    display: grid;
+    gap: 6px;
+    text-align: left;
+    padding: 18px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+  .ledger .hub-card strong {
+    font-size: clamp(21px, 2vw, 30px);
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .ledger .hub-card small {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .ledger .hub-card:nth-child(3) {
+    background: #d7f7ea;
+  }
+  .ledger .hub-card:hover {
+    border-color: var(--green);
+  }
+  .ledger .hub-tabs {
+    gap: 5px;
+    padding: 6px;
+    background: #e7eff7;
+    border-radius: 12px;
+  }
+  .ledger .hub-tabs button {
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    flex: 1;
+  }
+  .ledger .hub-tabs [aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  .ledger .hub-filter input {
+    width: 100%;
+    margin: 8px 0 15px;
+  }
+  .ledger .hub-material {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ledger .hub-material input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--green);
+  }
+  .ledger .hub-material small {
+    display: block;
+  }
+  .ledger .hub-material strong {
+    margin-left: auto;
+  }
+  .ledger .hub-material input:checked + span {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .ledger .hub-pricing {
+    margin-top: 20px;
+    padding: 16px;
+    background: #e3f8f1;
+    border-radius: 12px;
+  }
+  .ledger .hub-pricing h3 {
+    margin-right: auto;
+  }
+  .ledger .hub-pricing input {
+    max-width: 130px;
+  }
+  .ledger .hub-pricing small {
+    flex-basis: 100%;
+  }
+  .ledger .hub-pricing [role="alert"] {
+    color: #98221e;
+  }
+  .ledger #hub-costs {
+    font-size: 13px;
+    text-transform: capitalize;
+  }
+  .ledger #hub-costs span {
+    padding: 7px;
+    background: #f1f6fc;
+    border-radius: 7px;
+  }
+  .ledger #scope-lines legend {
+    background: var(--ink);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 7px;
+  }
+  .ledger #scope-lines fieldset {
+    border-color: var(--line);
+    background: #f7fafd;
+  }
+  .ledger #content .grid > div {
+    min-width: 0;
+  }
+}
+
+@media screen {
+  .ledger.accounting-portal #content {
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger.accounting-portal .accounting-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  .ledger.accounting-portal .accounting-grid > .panel {
+    margin: 0;
+  }
+  .ledger.accounting-portal .metrics {
+    padding: 18px;
+  }
+  .ledger.accounting-portal .metrics strong {
+    font-size: clamp(18px, 2vw, 28px);
+    overflow-wrap: anywhere;
+  }
+  .ledger.accounting-portal .metrics.book-totals {
+    background: none;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .ledger.accounting-portal .book-total {
+    display: grid;
+    gap: 7px;
+    text-align: left;
+    background: white;
+    border: 1px solid var(--line);
+    padding: 18px;
+    border-radius: 14px;
+    min-width: 0;
+    color: var(--ink);
+  }
+  .ledger.accounting-portal .book-total:last-child {
+    background: linear-gradient(120deg, #e2fbf2, #bbf2dd);
+  }
+  .ledger.accounting-portal .book-total:hover {
+    border-color: var(--green);
+  }
+  .book-total span,
+  .book-total small,
+  .book-line small {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .book-toolbar,
+  .book-line,
+  .book-presets {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .book-toolbar,
+  .book-line {
+    justify-content: space-between;
+  }
+  .book-toolbar,
+  .book-presets {
+    margin-bottom: 16px;
+  }
+  .book-toolbar input {
+    flex: 1;
+    min-width: 0;
+    max-width: 330px;
+  }
+  .ledger.accounting-portal .panel [aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  .ledger.accounting-portal .panel .section-head {
+    flex-wrap: wrap;
+  }
+  .ledger.accounting-portal .book-link {
+    color: var(--green);
+    font-weight: 650;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  .book-link:hover {
+    text-decoration: underline;
+  }
+  .book-line {
+    border-top: 1px solid var(--line);
+    padding: 13px 0;
+  }
+  .book-line div {
+    text-align: right;
+    margin-left: auto;
+  }
+  .book-line small {
+    display: block;
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  .book-line .book-late {
+    color: #ac372c;
+  }
+  .book-chart {
+    overflow: auto;
+  }
+  .ledger.accounting-portal .book-month {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    grid-template-columns: 45px minmax(55px, 1.5fr) repeat(3, minmax(75px, 1fr));
+    width: 100%;
+    padding: 10px 0;
+    min-width: 390px;
+    text-align: right;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .ledger.accounting-portal .book-month:first-child {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ledger.accounting-portal button.book-month:hover {
+    background: #edf6fa;
+  }
+  .book-month span:first-child {
+    text-align: left;
+  }
+  .book-month i,
+  .book-aging i {
+    display: block;
+    height: 7px;
+    background: #159478;
+    border-radius: 2px;
+  }
+  .book-month i + i {
+    background: #6887c5;
+    margin-top: 4px;
+  }
+  .book-chart .book-month i.negative {
+    background: #be5848;
+  }
+  .book-chart div.book-month span:nth-child(3) {
+    color: #07654d;
+  }
+  .book-chart div.book-month span:nth-child(4) {
+    color: #385586;
+  }
+  .book-aging {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+    margin: 15px 0;
+  }
+  .book-aging > div {
+    padding: 12px;
+    border-radius: 9px;
+    background: #f4f8fc;
+    overflow-wrap: anywhere;
+  }
+  .book-aging strong {
+    display: block;
+    margin: 6px 0;
+  }
+  .book-aging > div:not(:first-child) i {
+    background: #c97546;
+  }
+  .ledger.accounting-portal .report-controls {
+    background: white;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .ledger.accounting-portal .hub-tabs button {
+    white-space: nowrap;
+  }
+  .ledger.accounting-portal [data-book-report][hidden] {
+    display: none !important;
+  }
+  .ledger.accounting-portal tbody tr:hover {
+    background: #f5fbfd;
+  }
+  @media (max-width: 1200px) {
+    .ledger.accounting-portal .accounting-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ledger.accounting-portal .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .ledger.accounting-portal .book-total {
+      padding: 11px;
+      font-size: 14px;
+    }
+    .ledger.accounting-portal .book-total small {
+      font-size: 12px;
+    }
+    .ledger.accounting-portal .report-controls > * {
+      width: 100%;
+      min-width: 0;
+    }
+    .book-toolbar input {
+      flex-basis: 100%;
+    }
+    .ledger.accounting-portal .book-month {
+      grid-template-columns: 43px repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      min-width: 0;
+      font-size: 12px;
+    }
+    .ledger.accounting-portal .book-month span:nth-child(2) {
+      display: none;
+    }
+  }
+}
+@media screen {
+  .ledger.accounting-portal .book-print-only {
+    display: none;
+  }
+  .ledger.accounting-portal .book-aging + .scroll-table {
+    margin-top: 18px;
+  }
+  .ledger.accounting-portal .book-statements:has(> [hidden] + [hidden]) {
+    display: none;
+  }
+  .ledger.accounting-portal #content tr[hidden] {
+    display: none;
+  }
+  .ledger.accounting-portal .book-toolbar .actions {
+    flex-wrap: wrap;
+  }
+  .ledger.accounting-portal .book-month > span:first-child {
+    white-space: nowrap;
+  }
+}
+@media print {
+  .ledger.accounting-portal .book-aging {
+    display: none;
+  }
+  .ledger.accounting-portal #document table {
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+}
+@media screen {
+  .ledger .book-options summary {
+    cursor: pointer;
+    color: var(--green);
+    font-weight: 650;
+    padding: 10px 0;
+  }
+  .ledger .book-presets {
+    margin-top: 10px;
+  }
+  .ledger.accounting-portal .book-toolbar input {
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 9px 12px;
+  }
+  .ledger.accounting-portal .hub-tabs button {
+    font-size: 14px;
+    padding: 10px;
+  }
+}

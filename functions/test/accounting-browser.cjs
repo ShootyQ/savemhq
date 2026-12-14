@@ -266,6 +266,119 @@ const server = http.createServer(async (req, res) => {
     assert.ok(
       csvText.includes("Journal") && !csvText.includes("PRIVATE CUSTOMER NOTE"),
     );
+    // Load the real room shell with synthetic authorization. Accounting continues
+    // to use the same service and the same partially settled test documents.
+    await page.route("**/js/auth-shared.js", (r) =>
+      r.fulfill({
+        contentType: "text/javascript",
+        body: `
+      export const auth={},db={},isWorkroomOwner=()=>false,ensureApprovalRecord=async()=>({});
+    `,
+      }),
+    );
+    await page.route("**/firebase-firestore.js", (r) =>
+      r.fulfill({
+        contentType: "text/javascript",
+        body: `
+      export const doc=(_,key)=>key,collection=()=>"",query=()=>"",where=()=>{},addDoc=()=>{},runTransaction=()=>{},updateDoc=()=>{},serverTimestamp=()=>{};
+      export function onSnapshot(key,fn){queueMicrotask(()=>fn({data:()=>key==="loginApprovals"?{status:"approved",accessSections:["business"]}:{},docs:[]}));return ()=>{}}
+    `,
+      }),
+    );
+    const journalCount = records("journals").length;
+    await page.goto(base + "/accounting.html?room=1");
+    await page.locator("#room-bar").waitFor();
+    await page.locator(".book-total").first().waitFor();
+    const total = (n) => page.locator(".book-total strong").nth(n).innerText();
+    assert.equal(await total(1), "$55.00");
+    assert.equal(await total(2), "$30.00");
+    assert.equal(await total(3), "$20.00");
+    await page.click("[data-books-basis=accrual]");
+    assert.equal(await total(3), "$40.00");
+    await page.screenshot({ path: "/tmp/accounting-hub.png", fullPage: true });
+    await page.locator("[data-books-open=Sales]").first().click();
+    assert.equal(
+      await page.getAttribute("[data-doc-filter=open]", "aria-pressed"),
+      "true",
+    );
+    await page.fill("[data-doc-search]", "nonexistent");
+    assert.match(await page.innerText("[data-doc-total]"), /0 of 1/);
+    await page.fill("[data-doc-search]", "example");
+    assert.match(await page.innerText("[data-doc-total]"), /55\.00/);
+    await page.click("[data-doc-filter=settled]");
+    assert.equal(await page.locator("[data-pay]").count(), 0);
+    await view("Purchases");
+    assert.match(await page.innerText("[data-doc-total]"), /30\.00/);
+    await view("Overview");
+    await view("Chart of accounts");
+    await page.fill("[data-account-search]", "checking");
+    assert.ok((await page.locator("#content tbody tr:visible").count()) > 0);
+    await view("Overview");
+    await page.click("[data-register=checking]");
+    const balance = await page.innerText(".balance-box");
+    await page.fill("[data-bank-search]", "missing entry");
+    assert.match(await page.innerText("[data-register-count]"), /^0 of/);
+    await page.click("[data-register-filter=Reconciled]");
+    assert.equal(await page.innerText(".balance-box"), balance);
+    await view("Overview");
+    await page.locator("button.book-month").last().click();
+    assert.equal(await page.inputValue('[name="reportBasis"]'), "accrual");
+    assert.equal(
+      await page.inputValue('[name="reportFrom"]'),
+      now.slice(0, 7) + "-01",
+    );
+    assert.match(await page.innerText("[data-book-report='0']"), /40\.00/);
+    await page.selectOption('[name="reportBasis"]', "cash");
+    await page.getByRole("button", { name: "Year to date" }).click();
+    assert.match(await page.innerText("[data-book-report='0']"), /20\.00/);
+    for (let i = 0; i < 7; i++) {
+      await page.click('[data-statement-tab="' + i + '"]');
+      assert.equal(await page.locator("[data-book-report]:visible").count(), 1);
+      await page.click("[data-print-report]");
+      const reportText = await page.innerText("#document");
+      assert.ok(
+        reportText.includes(
+          await page.innerText('[data-book-report="' + i + '"] h2'),
+        ),
+      );
+      assert.doesNotMatch(
+        reportText,
+        /PRIVATE CUSTOMER NOTE|PRIVATE VENDOR NOTE/,
+      );
+      if (i === 4) {
+        assert.match(reportText, /55\.00/);
+        await page.pdf({ path: "/tmp/books-aging.pdf", format: "Letter" });
+      }
+      await page.click("#close-preview");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fits = async () =>
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    await fits();
+    await page.click('[data-statement-tab="4"]');
+    await fits();
+    await page.reload();
+    await page.locator(".book-options").waitFor();
+    assert.equal(
+      await page.locator(".book-options").evaluate((n) => n.open),
+      false,
+    );
+    await page.click(".book-options summary");
+    await page.click('[data-statement-tab="4"]');
+    await page.click(".book-options summary");
+    await page.screenshot({ path: "/tmp/books-phone.png", fullPage: true });
+    await view("Overview");
+    await fits();
+    await view("Sales");
+    await fits();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    assert.equal(records("journals").length, journalCount);
+    await page.goto(base + "/accounting.html");
+    await page.locator(".metrics").waitFor();
     await view("Settings");
     await choose("closePeriod");
     await page.locator('[name="confirm"]').check();

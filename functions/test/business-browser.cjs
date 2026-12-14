@@ -58,6 +58,39 @@ const server=http.createServer(async(req,res)=>{
   // A long multi-page document exercises repeated headers and the print whitelist.
   await page.evaluate(async()=>{const {preview}=await import('/js/business/documents.js');await preview({document:{kind:'Invoice',number:'INV-LONG',date:'2026-10-25',business:{name:'Copper & Oak',contact:'Test'},client:{name:'Sample customer',address:'Address'},title:'Multi-page work',lines:Array.from({length:70},(_,i)=>({group:'Phase '+(i+1),description:'A detailed, carefully described scope of work. '.repeat(8),priceCents:10000,costRateCents:888888})),subtotalCents:700000,discountCents:0,taxCents:0,totalCents:700000,terms:'Thank you.'}});});
   await page.pdf({path:'/tmp/business-invoice-multipage.pdf',format:'A4',printBackground:true});assert.equal(await page.locator('#document tbody tr').count(),70);
-  assert.deepEqual(errors,[]);console.log('PASS: browser workflow, preserved failed form, timer reload, approved change, deposit/invoice balance, private-field exclusion, mobile overflow, calendar, reports, Desk-action backfill, Letter/A4 and multi-page PDFs');
+  // Use the real business service again through the opt-in Hub. The shared shell
+  // has its own Firebase boundary tests in room-browser.cjs.
+  await page.route('**/js/room.js',route=>route.fulfill({contentType:'text/javascript',body:''}));
+  await page.goto(base+'/business.html?room=1');
+  await page.locator('.hub-card').first().waitFor();
+  assert.match(await page.innerText('.hub-cards'),/425\.00/);
+  await choose('estimates');
+  await page.getByLabel('Client',{exact:true}).selectOption({label:'Jordan Client'});
+  await page.getByLabel('Job title',{exact:true}).fill('Kitchen repaint');
+  await page.getByLabel('Client-visible description').fill('Paint walls');
+  await page.getByLabel('Material cost / unit ($)').fill('100');
+  await page.locator('[name=overheadPercent]').fill('5');
+  await page.fill('#hub-margin','10');
+  await page.click('[data-price-margin]');
+  await save();
+  await page.click('[data-action=issueEstimate]');
+  await page.click('[data-decision]');
+  await save();
+  await page.click('[data-action=convertJob]');
+  await page.waitForSelector('[data-hub-tab=Schedule][aria-pressed=true]');
+  await choose('visits');
+  const linkedJob=await page.inputValue('#editor [name=jobId]');
+  assert.ok(linkedJob);
+  await save();
+  await page.click('[data-hub-tab=Financials]');
+  await page.click('[data-invoice]');
+  await save();
+  await page.click('[data-new=payments]');
+  await page.getByLabel('Amount received ($)').fill('20');
+  await save();
+  await page.waitForFunction(()=>document.querySelector('#content').innerText.includes('$96.67'));
+  assert.equal([...db.rows].filter(([key,v])=>key.startsWith('businesses/owner/visits/')&&v.jobId===linkedJob).length,1);
+  assert.equal([...db.rows].filter(([key,v])=>key.startsWith('businesses/owner/payments/')&&v.jobId===linkedJob).length,1);
+  assert.deepEqual(errors,[]);console.log('PASS: Hub conversion, scheduling and payment, browser workflow, preserved failed form, timer reload, approved change, deposit/invoice balance, private-field exclusion, mobile overflow, calendar, reports, Desk-action backfill, Letter/A4 and multi-page PDFs');
  } catch (error) { await page.screenshot({path:'/tmp/business-browser-failure.png',fullPage:true});console.error(await page.locator('body').innerText());throw error; } finally {await browser.close();server.close();}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1;});

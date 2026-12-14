@@ -7,6 +7,9 @@
     <title>Accounting | SavemHQ</title>
     <link rel="stylesheet" href="business.css" />
     <link rel="stylesheet" href="accounting.css?v=centers-1" />
+    <script type="module">
+      if (new URLSearchParams(location.search).get("room") === "1") import("./js/room.js");
+    </script>
   </head>
   <body class="business-portal accounting-portal">
     <section id="gate" class="gate">

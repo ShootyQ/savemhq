@@ -42,6 +42,15 @@ const dependencies = {
   Reports: ['clients', 'jobs', 'timeEntries', 'expenses', 'changes', 'payments'],
   Settings: ['workers', 'templates'],
 };
+const roomMode = new URLSearchParams(location.search).get("room")==="1";
+const hub = roomMode ? (await import("./hub.js")).createHub({
+ state,API,F,e,money,day,active,all,find,clientName,jobName,report,invoiceBalance,heading,row,btn,empty,preview,readForm,updateEstimatePreview,render,notice
+}) : null;
+if (hub) {
+  dependencies.Overview.push('changes','timeEntries');
+  dependencies.Clients.push('photos','visits');
+  dependencies.Jobs.push('schedules');
+}
 async function load() {
   const generation = ++state.generation;
   $('#content').setAttribute('aria-busy', 'true');
@@ -52,11 +61,13 @@ async function load() {
   $('#business-name').textContent = state.settings.name || 'Your business';
   $('#content').removeAttribute('aria-busy'); render(); renderTimer();
 }
-async function navigate(view, selected = null) {
+async function navigate(view, selected = null, section) {
   if ($('#editor').open && !confirm('Leave this form? Unsaved changes will be lost.')) return;
+  hub?.setTab(section);
   state.view = view; state.selected = selected; state.page = 0;
-  $('#page-title').textContent = view;
-  $('#navigation').innerHTML = views.map(v => `<button type="button" data-view="${v}" ${v === view ? 'aria-current="page"' : ''}>${v}</button>`).join('');
+  const label = v => hub && v==='Clients'?'Customers':v;
+  $('#page-title').textContent = hub && view==='Overview'?'Business Hub':label(view);
+  $('#navigation').innerHTML = views.map(v => `<button type="button" data-view="${v}" ${v === view ? 'aria-current="page"' : ''}>${label(v)}</button>`).join('');
   $('#content').innerHTML = empty('Loading your workspace', 'Fetching the latest records…');
   try { await load(); } catch (err) { notice(err.message, true); $('#content').innerHTML = empty('Unable to load', 'Check your connection, then retry.'); $('#content').insertAdjacentHTML('beforeend', btn('Retry', 'data-reload')); }
 }
@@ -80,6 +91,7 @@ function render() {
   if (state.view === 'Settings') content.innerHTML = settings();
 }
 function overview() {
+  if(hub)return hub.dashboard();
   const outstanding = all('invoices').filter(i => i.status !== 'void');
   const balance = F.sum(outstanding.map(i => Math.max(0, invoiceBalance(i).balanceCents)));
   const unassigned = active('expenses').filter(x => !x.allocations.length);
@@ -90,7 +102,8 @@ function overview() {
 }
 function clients() {
   const c = find('clients', state.selected);
-  if (c) return `<div class="section-head">${btn('← All clients', 'data-view="Clients"')}${btn('Edit client', `data-edit="clients" data-id="${c.id}"`)}</div><section class="panel"><p class="eyebrow">Client file ${c.archived ? '· Archived' : ''}</p><h2>${e(c.name)}</h2><p>${e(c.email)} · ${e(c.phone)}</p><p class="preserve">${e(c.address)}</p><p>${e(c.locations)}</p><p>${e(c.notes)}</p>${c.followUpDate ? `<p>Follow up: ${e(c.followUpDate)}</p>` : ''}</section><div class="grid"><section class="panel">${heading('Estimates', btn('New estimate', `data-new="estimates" data-client-id="${c.id}"`))}${all('estimates').filter(x => x.clientId === c.id).map(x => row(x.title, `${x.status} · ${money(x.totals.totalCents)}`, btn('Open', `data-estimate="${x.id}"`))).join('') || empty('No estimates yet', 'Start with the next piece of work.')}${heading('Jobs')}${all('jobs').filter(x => x.clientId === c.id).map(x => row(x.title, x.status, btn('Open', `data-job="${x.id}"`))).join('')}</section><section class="panel">${heading('Future work', btn('Add opportunity', `data-new="opportunities" data-client-id="${c.id}"`))}${all('opportunities').filter(x => x.clientId === c.id).map(x => row(x.title, `${x.followUpDate || 'No reminder'} · ${x.archived ? 'Archived' : x.notes}`, btn('Edit', `data-edit="opportunities" data-id="${x.id}"`))).join('') || empty('The next conversation', 'Capture work they might want in the future.')}${heading('Invoices & payments')}<p><a href="accounting.html?view=Customers&amp;record=${encodeURIComponent(c.id)}">Open customer account in Accounting</a></p>${all('invoices').filter(x => x.clientId === c.id).map(x => row(x.document.number, `${x.status} · ${money(x.document.totalCents)}`, btn('Preview', `data-preview="invoices" data-id="${x.id}"`) + (x.status !== 'void' ? btn('Email invoice', `data-mail-invoice="${x.id}" data-mail-source="portal"`) : ''))).join('')}${clientPayments(c.id).map(p => row(`${money(p.amountCents)} · ${p.method}`, `${p.date}${p.voided ? ' · Voided' : ''}`)).join('')}</section></div><section class="panel">${heading('Client timeline')}${all('activity').filter(a => a.clientId === c.id).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(a => row(a.action, a.createdAt.slice(0, 10))).join('') || empty('History starts here', 'Document and job milestones are recorded automatically.')}</section>`;
+  if (hub && !c) return hub.directory();
+  if (c) return `<div class="section-head">${btn('← All clients', 'data-view="Clients"')}${btn('Edit client', `data-edit="clients" data-id="${c.id}"`)}</div><section class="panel"><p class="eyebrow">Client file ${c.archived ? '· Archived' : ''}</p><h2>${e(c.name)}</h2><p>${e(c.email)} · ${e(c.phone)}</p><p class="preserve">${e(c.address)}</p><p>${e(c.locations)}</p><p>${e(c.notes)}</p>${c.followUpDate ? `<p>Follow up: ${e(c.followUpDate)}</p>` : ''}</section>${hub?.customerTools(c,aiAction())||""}<div class="grid"><section class="panel">${heading('Estimates', btn('New estimate', `data-new="estimates" data-client-id="${c.id}"`))}${all('estimates').filter(x => x.clientId === c.id).map(x => row(x.title, `${x.status} · ${money(x.totals.totalCents)}`, btn('Open', `data-estimate="${x.id}"`))).join('') || empty('No estimates yet', 'Start with the next piece of work.')}${heading('Jobs')}${all('jobs').filter(x => x.clientId === c.id).map(x => row(x.title, x.status, btn('Open', `data-job="${x.id}"`))).join('')}</section><section class="panel">${heading('Future work', btn('Add opportunity', `data-new="opportunities" data-client-id="${c.id}"`))}${all('opportunities').filter(x => x.clientId === c.id).map(x => row(x.title, `${x.followUpDate || 'No reminder'} · ${x.archived ? 'Archived' : x.notes}`, btn('Edit', `data-edit="opportunities" data-id="${x.id}"`))).join('') || empty('The next conversation', 'Capture work they might want in the future.')}${heading('Invoices & payments')}<p><a href="accounting.html?view=Customers&amp;record=${encodeURIComponent(c.id)}">Open customer account in Accounting</a></p>${all('invoices').filter(x => x.clientId === c.id).map(x => row(x.document.number, `${x.status} · ${money(x.document.totalCents)}`, btn('Preview', `data-preview="invoices" data-id="${x.id}"`) + (x.status !== 'void' ? btn('Email invoice', `data-mail-invoice="${x.id}" data-mail-source="portal"`) : ''))).join('')}${clientPayments(c.id).map(p => row(`${money(p.amountCents)} · ${p.method}`, `${p.date}${p.voided ? ' · Voided' : ''}`)).join('')}</section></div><section class="panel">${heading('Client timeline')}${all('activity').filter(a => a.clientId === c.id).sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(a => row(a.action, a.createdAt.slice(0, 10))).join('') || empty('History starts here', 'Document and job milestones are recorded automatically.')}</section>`;
   return `<section class="panel">${heading('People behind the projects', btn('Add client', 'data-new="clients"', false))}${paged(all('clients'), c => row(c.name, `${c.email || c.phone || 'Add contact details'}${c.archived ? ' · Archived' : ''}`, btn('Open client', `data-client="${c.id}"`))) || empty('Your next client belongs here', 'Keep contact details, work history, and follow-ups together.')}</section>`;
 }
 function estimateActions(x) {
@@ -101,7 +114,7 @@ function estimateActions(x) {
   if (x.status === 'accepted') html += x.jobId ? btn('Open job', `data-job="${x.jobId}"`) : btn('Create job', `data-action="convertJob" data-id="${x.id}"`, false);
   return html;
 }
-function aiAction(){return state.aiCaps?.enabled?btn('Draft with AI','data-ai-build')+`<small class="help"> ${state.aiCaps.remaining} / ${state.aiCaps.limit} left this month</small>`:'';}
+function aiAction(){return state.aiCaps?.enabled?btn('Draft with AI','data-ai-build') + (hub && state.aiCaps.materialShoppingSupported ? '<small class="help"> Includes materials checklist and supplier price search.</small>' : '')+`<small class="help"> ${state.aiCaps.remaining} / ${state.aiCaps.limit} left this month</small>`:'';}
 async function refreshAiCapabilities(){
   if(!API.aiEstimate||!state.authorized)return;
   const uid=API.auth.currentUser?.uid, sequence=++aiSequence;
@@ -110,7 +123,7 @@ async function refreshAiCapabilities(){
 function estimates() {
   const x = find('estimates', state.selected);
   if (x) return `<div class="section-head">${btn('← All estimates', 'data-view="Estimates"')}<div class="actions">${estimateActions(x)}</div></div><section class="panel"><p class="eyebrow">${e(x.document?.number || 'Draft estimate')} · ${e(clientName(x.clientId))}</p><h2>${e(x.title)}</h2>${pill(x.status)}${x.decisionDate ? `<p>Decision recorded ${e(x.decisionDate)} · ${e(x.decisionNote)} ${x.evidencePath ? btn('View decision evidence', `data-image="${e(x.evidencePath)}"`) : ''}</p>` : ''}${metrics([['Client total', money(x.totals.totalCents)], ['Direct costs', money(x.totals.directCents)], ['Overhead', money(x.totals.overheadCents)], ['Projected profit', money(x.totals.profitCents)], ['Margin', `${x.totals.marginPercent.toFixed(1)}%`], ['Markup', `${x.totals.markupPercent.toFixed(1)}%`]])}<p class="help">Margin is profit ÷ selling revenue. Markup is profit ÷ total estimated cost. Tax is excluded from both.</p>${x.lines.map(l => row(l.description, `${l.group} · ${l.minutes / 60} hours · Cost ${money(l.directCents)}`, `<strong>${money(l.priceCents)}</strong>`)).join('')}<p class="help">Internal notes: ${e(x.notes)}</p></section>`;
-  return `<section class="panel">${heading('Price the work with confidence', `<div class="actions">${btn('Build estimate', 'data-new="estimates"', false)}<span data-ai-entry>${aiAction()}</span></div>`)}${paged(all('estimates'), x => row(x.title, `${clientName(x.clientId)} · ${x.document?.number || 'Draft'} · ${money(x.totals.totalCents)}`, pill(x.status) + btn('Open', `data-estimate="${x.id}"`))) || empty('Know your numbers first', 'Build internal costs and a clear client price in one place.')}</section>`;
+  return `${hub?hub.estimateStart(aiAction()):""}<section class="panel">${heading(hub?'Estimate history':'Price the work with confidence', hub?'':`<div class="actions">${btn('Build estimate', 'data-new="estimates"', false)}<span data-ai-entry>${aiAction()}</span></div>`)}${paged(all('estimates'), x => row(x.title, `${clientName(x.clientId)} · ${x.document?.number || 'Draft'} · ${money(x.totals.totalCents)}`, pill(x.status) + btn('Open', `data-estimate="${x.id}"`))) || empty('Know your numbers first', 'Build internal costs and a clear client price in one place.')}</section>`;
 }
 function jobs() {
   const j = find('jobs', state.selected);
@@ -119,7 +132,17 @@ function jobs() {
   const related = type => all(type).filter(x => x.jobId === j.id);
   const invoice = find('invoices', j.invoiceId);
   const scoped = type => `data-new="${type}" data-job-id="${j.id}"`;
-  return `<div class="section-head">${btn('← All jobs', 'data-view="Jobs"')}<div class="actions">${btn('Job status & notes', `data-edit="jobs" data-id="${j.id}"`)}${btn(invoice ? 'Replace invoice' : 'Create invoice', `data-invoice="${j.id}"`, false)}</div></div><section class="panel"><p class="eyebrow">${e(clientName(j.clientId))} · ${e(j.location)}</p><h2>${e(j.title)}</h2>${pill(j.status)}${j.needsInvoiceReplacement ? '<p class="error">Approved changes were added after this invoice. Replace the invoice before sending the updated amount to the client.</p>' : ''}${metrics([['Original price, pretax', money(r.originalRevenueCents)], ['Approved changes', money(r.changeRevenueCents)], ['Actual cost + overhead', money(r.actualCostCents)], ['Current job profit', money(r.profitCents)], ['Collected', money(r.collectedCents)]])}<p class="help">Profit compares the full fixed-price contract with costs recorded so far; it is provisional until all costs are entered. Collections are separate.</p><p>${e(j.notes)}</p></section><div class="grid"><section class="panel">${heading('Schedule & crew', btn('Project schedule', `data-schedule="${j.id}"`) + btn('Schedule visit', scoped('visits')))}${related('visits').map(v => row(`${v.date} · ${v.start}–${v.end}`, v.workerIds.map(workerName).join(', '), btn('Edit', `data-edit="visits" data-id="${v.id}"`))).join('') || empty('Give the work a date', 'Schedule visits and assign yourself or helpers.')}${heading('Time & travel', btn('Log time', scoped('timeEntries')))}<div class="actions">${btn('Start work timer', `data-timer="start" data-id="${j.id}" data-kind="work"`)}${btn('Start travel timer', `data-timer="start" data-id="${j.id}" data-kind="travel"`)}</div>${related('timeEntries').map(t => row(`${t.minutes} min · ${workerName(t.workerId)} · ${t.kind}`, `${t.date} · ${money(F.labor(t.minutes, t.costRateCents) + t.mileageCents)}${t.voided ? ' · Voided' : ''}`, !t.voided ? btn('Void', `data-void="timeEntries" data-id="${t.id}"`) : '')).join('')}</section><section class="panel">${heading('Changes to the agreement', btn('Add change', scoped('changes')))}${related('changes').map(c => row(c.description, `${money(c.priceCents)} · ${c.status}${c.approvalDate ? ' · ' + c.approvalDate + ' · ' + c.approvalNote : ''}`, c.status === 'draft' ? btn('Edit', `data-edit="changes" data-id="${c.id}"`) + btn('Record approval', `data-approve="${c.id}"`) : c.evidencePath ? btn('View approval evidence', `data-image="${e(c.evidencePath)}"`) : '')).join('') || empty('Keep added work visible', 'Agree on scope and price before it becomes forgotten work.')}${heading('Invoices & payments', btn('Record payment', scoped('payments')))}${related('invoices').map(i => row(i.document.number, `${i.status} · ${money(i.document.totalCents)}${i.status !== 'void' ? ` · Balance ${money(invoiceBalance(i).balanceCents)}` : ''}`, btn('Preview / PDF', `data-preview="invoices" data-id="${i.id}"`) + (i.status !== 'void' ? btn('Email invoice', `data-mail-invoice="${i.id}" data-mail-source="portal"`) + btn('Email history', `data-mail-invoice-history="portal:${i.id}"`) : ''))).join('')}${related('payments').map(p => row(`${money(p.amountCents)} · ${p.method}`, `${p.date}${p.voided ? ' · Voided' : ''}`, !p.voided ? btn('Void', `data-void="payments" data-id="${p.id}"`) : '')).join('')}</section></div><section class="panel">${heading('Purchases & receipts', btn('Add expense', scoped('expenses')))}${active('expenses').filter(x => x.allocations.some(a => a.jobId === j.id)).map(x => row(x.merchant || x.category, `${x.date} · ${money(F.sum(x.allocations.filter(a => a.jobId === j.id).map(a => a.amountCents)))}`, btn('Edit / receipt', `data-edit="expenses" data-id="${x.id}"`))).join('') || empty('Every purchase counts', 'Assign receipts here to make actual costs meaningful.')}</section><section class="panel">${heading('Photos of the work', btn('Add photo', scoped('photos')))}<div class="gallery">${related('photos').map(p => `<div><button class="secondary" data-image="${e(p.path)}">View ${e(p.kind)} photo</button><p>${e(p.caption)}</p></div>`).join('') || empty('Document the transformation', 'Keep before, progress, and after photos with the job.')}</div></section><section class="panel">${heading('Closeout & lessons', btn('Edit lessons', `data-edit="jobs" data-id="${j.id}"`))}${comparison(j, r)}<p>${e(j.lessons || 'What would you price differently next time? Add lessons after reviewing the numbers.')}</p><p class="help">Update reusable estimate items explicitly in Settings when a lesson should change future pricing.</p></section>`;
+  const parts = {
+    actions: `<div class="section-head">${btn('← All jobs', 'data-view="Jobs"')}<div class="actions">${btn('Job status & notes', `data-edit="jobs" data-id="${j.id}"`)}${btn(invoice ? 'Replace invoice' : 'Create invoice', `data-invoice="${j.id}"`, false)}</div></div>`,
+    summary: `<section class="panel"><p class="eyebrow">${e(clientName(j.clientId))} · ${e(j.location)}</p><h2>${e(j.title)}</h2>${pill(j.status)}${j.needsInvoiceReplacement ? '<p class="error">Approved changes were added after this invoice. Replace the invoice before sending the updated amount to the client.</p>' : ''}${metrics([['Original price, pretax', money(r.originalRevenueCents)], ['Approved changes', money(r.changeRevenueCents)], ['Actual cost + overhead', money(r.actualCostCents)], ['Current job profit', money(r.profitCents)], ['Collected', money(r.collectedCents)]])}<p class="help">Profit compares the full fixed-price contract with costs recorded so far; it is provisional until all costs are entered. Collections are separate.</p><p>${e(j.notes)}</p></section>`,
+    schedule: `<section class="panel">${heading('Schedule & crew', btn('Project schedule', `data-schedule="${j.id}"`) + btn('Schedule visit', scoped('visits')))}${related('visits').map(v => row(`${v.date} · ${v.start}–${v.end}`, v.workerIds.map(workerName).join(', '), btn('Edit', `data-edit="visits" data-id="${v.id}"`))).join('') || empty('Give the work a date', 'Schedule visits and assign yourself or helpers.')}${heading('Time & travel', btn('Log time', scoped('timeEntries')))}<div class="actions">${btn('Start work timer', `data-timer="start" data-id="${j.id}" data-kind="work"`)}${btn('Start travel timer', `data-timer="start" data-id="${j.id}" data-kind="travel"`)}</div>${related('timeEntries').map(t => row(`${t.minutes} min · ${workerName(t.workerId)} · ${t.kind}`, `${t.date} · ${money(F.labor(t.minutes, t.costRateCents) + t.mileageCents)}${t.voided ? ' · Voided' : ''}`, !t.voided ? btn('Void', `data-void="timeEntries" data-id="${t.id}"`) : '')).join('')}</section>`,
+    finances: `<section class="panel">${heading('Changes to the agreement', btn('Add change', scoped('changes')))}${related('changes').map(c => row(c.description, `${money(c.priceCents)} · ${c.status}${c.approvalDate ? ' · ' + c.approvalDate + ' · ' + c.approvalNote : ''}`, c.status === 'draft' ? btn('Edit', `data-edit="changes" data-id="${c.id}"`) + btn('Record approval', `data-approve="${c.id}"`) : c.evidencePath ? btn('View approval evidence', `data-image="${e(c.evidencePath)}"`) : '')).join('') || empty('Keep added work visible', 'Agree on scope and price before it becomes forgotten work.')}${heading('Invoices & payments', btn('Record payment', scoped('payments')))}${related('invoices').map(i => row(i.document.number, `${i.status} · ${money(i.document.totalCents)}${i.status !== 'void' ? ` · Balance ${money(invoiceBalance(i).balanceCents)}` : ''}`, btn('Preview / PDF', `data-preview="invoices" data-id="${i.id}"`) + (i.status !== 'void' ? btn('Email invoice', `data-mail-invoice="${i.id}" data-mail-source="portal"`) + btn('Email history', `data-mail-invoice-history="portal:${i.id}"`) : ''))).join('')}${related('payments').map(p => row(`${money(p.amountCents)} · ${p.method}`, `${p.date}${p.voided ? ' · Voided' : ''}`, !p.voided ? btn('Void', `data-void="payments" data-id="${p.id}"`) : '')).join('')}</section>`,
+    receipts: `<section class="panel">${heading('Purchases & receipts', btn('Add expense', scoped('expenses')))}${active('expenses').filter(x => x.allocations.some(a => a.jobId === j.id)).map(x => row(x.merchant || x.category, `${x.date} · ${money(F.sum(x.allocations.filter(a => a.jobId === j.id).map(a => a.amountCents)))}`, btn('Edit / receipt', `data-edit="expenses" data-id="${x.id}"`))).join('') || empty('Every purchase counts', 'Assign receipts here to make actual costs meaningful.')}</section>`,
+    photos: `<section class="panel">${heading('Photos of the work', btn('Add photo', scoped('photos')))}<div class="gallery">${related('photos').map(p => `<div><button class="secondary" data-image="${e(p.path)}">View ${e(p.kind)} photo</button><p>${e(p.caption)}</p></div>`).join('') || empty('Document the transformation', 'Keep before, progress, and after photos with the job.')}</div></section>`,
+    lessons: `<section class="panel">${heading('Closeout & lessons', btn('Edit lessons', `data-edit="jobs" data-id="${j.id}"`))}${comparison(j, r)}<p>${e(j.lessons || 'What would you price differently next time? Add lessons after reviewing the numbers.')}</p><p class="help">Update reusable estimate items explicitly in Settings when a lesson should change future pricing.</p></section>`,
+  };
+  if (hub) return hub.project(j, parts);
+  return parts.actions + parts.summary + '<div class="grid">' + parts.schedule + parts.finances + '</div>' + parts.receipts + parts.photos + parts.lessons;
 }
 function comparison(j, r) {
   const base = j.baseline;
@@ -197,6 +220,7 @@ async function edit(type, record = {}, options = {}) {
   $('#form-status').textContent = ''; $('#form-status').className = '';
   $('#save-record').disabled = false;
   $('#editor').showModal();
+  if(hub && type==="estimates")hub.estimator();
   updateEstimatePreview();
 }
 function readFields(container) {
@@ -218,8 +242,8 @@ function readForm() {
 }
 function updateEstimatePreview() {
   if (state.form?.type !== 'estimates') return;
-  try { const t = F.estimate(readForm()); $('#estimate-live').innerHTML = metrics([['Selling total',money(t.totalCents)],['Direct costs',money(t.directCents)],['Overhead',money(t.overheadCents)],['Projected profit',money(t.profitCents)],['Margin',t.marginPercent.toFixed(1)+'%'],['Markup',t.markupPercent.toFixed(1)+'%']]); }
-  catch (err) { $('#estimate-live').textContent = err.message; }
+  try { const t = F.estimate(readForm()); hub?.estimateSummary(t); $('#estimate-live').innerHTML = metrics([['Selling total',money(t.totalCents)],['Direct costs',money(t.directCents)],['Overhead',money(t.overheadCents)],['Projected profit',money(t.profitCents)],['Margin',t.marginPercent.toFixed(1)+'%'],['Markup',t.markupPercent.toFixed(1)+'%']]); }
+  catch (err) { hub?.estimateSummary(null); $('#estimate-live').textContent = err.message; }
 }
 async function saveForm(event) {
   event.preventDefault();
@@ -250,10 +274,15 @@ async function saveForm(event) {
     const fingerprint = JSON.stringify(request);
     if (form.lastInput && form.lastInput !== fingerprint) form.requestId = crypto.randomUUID();
     form.lastInput = fingerprint;
-    await API.command({ ...request, requestId:form.requestId });
+    const saved = await API.command({ ...request, requestId:form.requestId });
     $('#editor').close(); state.form = null; notice('Saved.');
     // Clear reference caches so the next quick-add sees newly created records.
-    state.data = {}; await load();
+    state.data = {};
+    if (hub && form.type==='estimates' && saved?.id) await navigate('Estimates', saved.id);
+    else {
+      if (hub && form.type==='invoice') hub.setTab('Financials');
+      await load();
+    }
   } catch (err) { status.textContent = `${err.message} Your entries are still here; correct them or retry.`; status.className = 'error'; }
   finally { $('#save-record').disabled = false; }
 }
@@ -264,7 +293,7 @@ async function transition(action,id,payload = {},collection) {
   try {
     const result = await API.command(request);
     notice('Saved.');
-    if (action === 'convertJob') await navigate('Jobs',result.id);
+    if (action === 'convertJob') await navigate('Jobs',result.id,'Schedule');
     else await load();
   } catch (err) {
     notice(err.message,true);
@@ -298,10 +327,10 @@ document.addEventListener('click',async event => {
     if (d.reload !== undefined) await load();
     if (d.client) await navigate('Clients',d.client);
     if (d.estimate) await navigate('Estimates',d.estimate);
-    if (d.job) await navigate('Jobs',d.job);
+    if (d.job) await navigate('Jobs',d.job,d.projectSection);
     if (d.schedule) await navigate('Schedule',d.schedule);
     if (d.page) { state.page=Number(d.page);render(); }
-    if (d.aiBuild!==undefined) openAiBuilder({API,clients:all('clients'),isAuthorized:()=>state.authorized,onCapabilities:caps=>{state.aiCaps=caps;const entry=$('[data-ai-entry]');if(entry)entry.innerHTML=aiAction();},onUse:async draft=>{await edit('estimates',draft);return $('#editor').open;}});
+    if (d.aiBuild!==undefined) openAiBuilder({API,clients:all('clients'),initialClient:hub&&state.view==='Clients'?state.selected:null,isAuthorized:()=>state.authorized,onCapabilities:caps=>{state.aiCaps=caps;const entry=$('[data-ai-entry]');if(entry)entry.innerHTML=aiAction();},onUse:async draft=>{await edit('estimates',draft);return $('#editor').open;}});
     if (d.new) await edit(d.new,{}, {clientId:d.clientId || '',jobId:d.jobId || ''});
     if (d.edit) await edit(d.edit,find(d.edit,d.id));
     if (d.syncDesk !== undefined) { target.disabled=true; notice('Syncing Desk actions…'); const result=await API.syncDesk();notice(`Desk actions updated (${result.processed} business records checked).`); }
