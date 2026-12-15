@@ -52,7 +52,7 @@ export const command=async x=>{
  if(x.action.startsWith('schedule')){
   const M=window.BusinessSchedule;
   plan ||= {...M.normalize({startDate:'2099-12-01'}),version:0,publishedVersion:0};
-  if(x.action==='scheduleGet')return {plan,visits:[]};
+  if(x.action==='scheduleGet'){if(window.resetPlan){plan={...M.normalize(),version:0,publishedVersion:0};window.resetPlan=false;}return {plan,visits:[]};}
   if(x.action==='schedulePreview')return {plan:M.change(plan,x.payload.change),moved:[],conflicts:[],previewHash:'review'};
   if(x.action==='scheduleApply'){
    plan={...M.change(plan,x.payload.change),version:plan.version+1,publishedVersion:0};window.savedPlan=plan;return {};
@@ -262,15 +262,17 @@ const mocks = {
     assert.ok(
       (await page.locator(".schedule-checklist").boundingBox()).height < 90,
     );
+    await checklistTask.dragTo(page.locator("[data-drop-date='2099-12-05']"));
+    await page
+      .locator(".schedule-calendar-status")
+      .getByText(/Choose a working day/)
+      .waitFor();
     await checklistTask.dragTo(page.locator("[data-drop-date='2099-12-02']"));
     await page
-      .getByRole("heading", { name: "Review schedule change" })
+      .locator(".schedule-calendar-status")
+      .getByText("Task saved to the draft calendar.")
       .waitFor();
-    assert.match(
-      await page.locator(".schedule-dialog").innerText(),
-      /Confirm delivery.*Internal only/s,
-    );
-    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await page.getByRole("button", { name: "Reload schedule" }).click();
     await page
       .locator("[data-drop-date='2099-12-02']")
       .getByText("Confirm delivery")
@@ -290,6 +292,30 @@ const mocks = {
       .getByText("Confirm delivery")
       .waitFor();
     assert.equal(await page.evaluate(() => window.savedPlan.items.length), 1);
+    await page.evaluate(() => {
+      window.resetPlan = true;
+    });
+    await page.getByRole("button", { name: "Reload schedule" }).click();
+    await page.getByRole("heading", { name: /Dates not set/ }).waitFor();
+    await checklistTask.dragTo(page.locator("[data-drop-date='2099-12-02']"));
+    await page
+      .getByRole("heading", { name: "Set the project start" })
+      .waitFor();
+    assert.equal(
+      await page.locator(".schedule-dialog [name=startDate]").inputValue(),
+      "2099-12-02",
+    );
+    await page.getByRole("button", { name: "Review start date" }).click();
+    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await page
+      .locator("[data-drop-date='2099-12-02']")
+      .getByText("Confirm delivery")
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => window.savedPlan.startDate),
+      "2099-12-02",
+    );
+
     await click("#schedule-workspace [data-job=j1]");
     await click("[data-hub-tab=Materials]");
     assert(await page.isChecked("[data-material-line]"));
