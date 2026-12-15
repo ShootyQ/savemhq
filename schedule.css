@@ -307,3 +307,13 @@
   margin: 0.5rem 0;
   font-weight: 600;
 }
+
+[data-client-status]:empty {
+  display: none;
+}
+[data-client-status] {
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.4rem;
+  background: #edf4fa;
+  color: #18354d;
+}

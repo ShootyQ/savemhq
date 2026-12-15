@@ -1,4 +1,4 @@
-import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-4';
+import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-5';
 import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=materials-1';
 import * as API from './api.js?v=estimate-ai-1';
 import { escape as e, money, preview } from './documents.js?v=accounting-1';
@@ -84,7 +84,7 @@ function render() {
   if (state.view === 'Clients') content.innerHTML = clients();
   if (state.view === 'Estimates') content.innerHTML = estimates();
   if (state.view === 'Jobs') content.innerHTML = jobs();
-  if (state.view === 'Schedule') { content.innerHTML = '<div id="schedule-workspace"><p>Loading schedule…</p></div>'; mountSchedule($('#schedule-workspace'), state.selected, { API, jobs: all('jobs'), workers: all('workers'), authorized: () => state.authorized }); }
+  if (state.view === 'Schedule') { content.innerHTML = '<div id="schedule-workspace"><p>Loading schedule…</p></div>'; mountSchedule($('#schedule-workspace'), state.selected, { API, jobs: all('jobs'), workers: all('workers'), settings: state.settings, authorized: () => state.authorized }); }
   if (state.view === 'Calendar') content.innerHTML = calendar();
   if (state.view === 'Expenses') content.innerHTML = expenses();
   if (state.view === 'Reports') content.innerHTML = reports();
