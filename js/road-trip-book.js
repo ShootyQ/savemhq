@@ -9,10 +9,12 @@ import {
   getEventTypeMeta,
   getSubjectMeta,
   ROAD_TRIP_ID,
+  ROAD_TRIP_ARCHIVE_QUERY,
+  ROAD_TRIP_IS_ARCHIVED,
   ROAD_TRIP_ROUTE_POINTS,
   ROAD_TRIP_TITLE,
-} from "./road-trip-shared.js";
-import { getPhotoProofChallengeMeta } from "./road-trip-games-shared.js";
+} from "./road-trip-shared.js?v=20261220";
+import { getPhotoProofChallengeMeta } from "./road-trip-games-shared.js?v=20261220";
 
 const DEFAULT_ITEMS_PER_PAGE = 10;
 const BOOK_FILE_NAME = "carlsons-road-trip-book.pdf";
@@ -298,12 +300,12 @@ const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
               <strong>${pageEstimate}</strong>
             </div>
           </div>
-          <div>
+          ${routeStops.length ? `<div>
             <p class="book-cover-route">Route</p>
             <div class="book-route-list">
               ${routeStops.map((stop) => `<span class="book-chip">${escapeHtml(stop)}</span>`).join("")}
             </div>
-          </div>
+          </div>` : ""}
           <p class="book-cover-note">
             Default layout is ${itemsPerPage} entries per page. If the book feels too dense, switch to 8. If it still feels too long, switch to 12.
           </p>
@@ -353,7 +355,6 @@ const createEntryCard = (item, indexOffset, { cardRole = "standard", styleVarian
             <img
               src="${escapeHtml(photoUrl)}"
               alt="${escapeHtml(`${item.title} photo ${photoIndex + 1}`)}"
-              loading="lazy"
               crossorigin="anonymous"
               referrerpolicy="no-referrer"
             />
@@ -676,8 +677,9 @@ const applyQueryDefaults = () => {
     elements.itemsPerPageSelect.value = String(itemsPerPage);
   }
 
-  if (title) {
-    elements.titleInput.value = title;
+  elements.titleInput.value = title || ROAD_TRIP_TITLE;
+  if (ROAD_TRIP_IS_ARCHIVED) {
+    document.getElementById("book-trip-link").href = "carlsons-road-trip.html" + ROAD_TRIP_ARCHIVE_QUERY;
   }
 
   if (params.has("photoProof")) {

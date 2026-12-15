@@ -19,7 +19,7 @@ import {
   uploadBytesResumable,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 import { app, db } from "./auth-shared.js";
-import { ROAD_TRIP_ID, resolveRoadTripLogger } from "./road-trip-shared.js";
+import { ROAD_TRIP_ID, resolveRoadTripLogger } from "./road-trip-shared.js?v=20261220";
 
 export const KIDS_SAID_IT_BINGO_GAME_ID = "kids-said-it-bingo";
 export const KIDS_SAID_IT_BINGO_TITLE = "Kid's Said It Bingo";
