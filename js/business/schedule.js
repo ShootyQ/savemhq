@@ -53,9 +53,15 @@ export async function mountSchedule(
     container.innerHTML = `<section class="panel"><h2>Project schedules</h2><p>Choose a job to build its day-by-day plan.</p>${jobs.map((j) => `<p><button data-schedule="${e(j.id)}">${e(j.title)}</button></p>`).join("") || "<p>Create a job from an accepted estimate first.</p>"}</section>`;
     return;
   }
-  let data, month, draggedTask;
+  let data,
+    month,
+    draggedTask,
+    savingDrop = false;
   const message = (error) => {
-    if (live()) container.querySelector("[data-s-status]").textContent = error;
+    if (!live()) return;
+    container.querySelectorAll("[data-s-status]").forEach((status) => {
+      status.textContent = error;
+    });
   };
   const version = () => data.plan.version;
   const url = () =>
@@ -124,7 +130,7 @@ export async function mountSchedule(
         )
         .join("") ||
       "<p>No tasks yet. Start with Day 1 and add the work that follows.</p>"
-    }</section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><section class="schedule-checklist" aria-label="Job checklist" hidden data-schedule-checklist="${e(jobId)}"></section><div class="table-scroll"><div class="schedule-calendar">${Array.from(
+    }</section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="schedule-calendar-status" role="status" data-s-status></p><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><section class="schedule-checklist" aria-label="Job checklist" hidden data-schedule-checklist="${e(jobId)}"></section><div class="table-scroll"><div class="schedule-calendar">${Array.from(
       { length: 42 },
       (_, index) => {
         const date = M.add(first, index);
@@ -146,13 +152,32 @@ export async function mountSchedule(
       "",
     )}</div></div></section><section class="panel"><h3>Client schedule</h3><p>Only published client-visible tasks are shared. Private notes, crew names, prices, invoices and other jobs are excluded. Publishing does not send a message.</p><div class="actions">${button("Review & publish", "publish")}${button("Print draft / Save PDF", "print")}${share?.snapshot ? button("View published version", "published") : ""}</div>${share ? `<p>Link ${share.enabled && share.expiresAt > new Date().toISOString() ? "active" : "inactive"} · Expires ${e(share.expiresAt.slice(0, 10))}</p><label>Client link (anyone with it can view)<input readonly value="${e(url())}" data-share-url></label><div class="actions">${button("Copy link", "copyLink")}${button("Extend / enable link", "extend")}${button("Replace link", "rotate")}${share.enabled ? button("Revoke link", "revoke") : ""}</div>` : "<p>No client link yet. Publish a reviewed schedule to create one.</p>"}</section>`;
   }
-  async function review(change) {
+  async function review(change, { saveOnDrop = false, afterSave } = {}) {
     const reviewedVersion = version();
     const preview = await invoke("schedulePreview", {
       version: reviewedVersion,
       change,
     });
     if (!live()) return;
+    const requestId = crypto.randomUUID();
+    const apply = async (overrideConflict = false) => {
+      await invoke(
+        "scheduleApply",
+        {
+          version: reviewedVersion,
+          change,
+          previewHash: preview.previewHash,
+          overrideConflict,
+        },
+        requestId,
+      );
+      if (live()) await reload();
+    };
+    if (saveOnDrop && !preview.moved.length && !preview.conflicts.length) {
+      await apply();
+      message("Task saved to the draft calendar.");
+      return;
+    }
     dialog?.remove();
     const before = data.plan;
     const changed = preview.plan.items.filter((i) => {
@@ -166,25 +191,15 @@ export async function mountSchedule(
     const removed = before.items.filter(
       (i) => !preview.plan.items.some((next) => next.id === i.id),
     );
-    const requestId = crypto.randomUUID();
     modal(
       "Review schedule change",
       `<p>Review before saving. This updates the private draft only.</p><p>Start: ${e(preview.plan.startDate || "Not set")} · ${preview.plan.workdays.map((n) => labels[n]).join(", ")} · Days off: ${e(preview.plan.daysOff.join(", ") || "None")}</p>${changed.map((i) => `<p><strong>${e(i.title)}</strong>: Day ${i.startDay}, ${i.duration} workday(s) · ${e(M.itemDates(preview.plan, i).join(", ") || "Undated")} · ${e(i.status)}${i.pinned ? " · Pinned" : ""}${i.visible ? "" : " · Internal only"}</p>`).join("")}${removed.map((i) => `<p>Remove: ${e(i.title)}</p>`).join("")}<p>${preview.moved.length} linked visits move:</p>${preview.moved.map((v) => `<p>${e(v.from)} → ${e(v.date)} · ${e(v.start)}–${e(v.end)}</p>`).join("")}${preview.conflicts.length ? `<p class="error">${preview.conflicts.length} crew overlaps on ${[...new Set(preview.conflicts.map((c) => c.date))].join(", ")}.</p>${check("override", "I reviewed these overlaps and authorize the crew conflict override", false)}` : "<p>No new linked-visit crew conflicts.</p>"}`,
       "Apply to draft",
       async (form, current) => {
-        await invoke(
-          "scheduleApply",
-          {
-            version: reviewedVersion,
-            change,
-            previewHash: preview.previewHash,
-            overrideConflict: form.has("override"),
-          },
-          requestId,
-        );
+        await apply(form.has("override"));
         if (!live()) return;
-        await reload();
         current.remove();
+        await afterSave?.();
       },
     );
   }
@@ -222,40 +237,76 @@ export async function mountSchedule(
   }
   function placeChecklistTask(row, date) {
     const id = "checklist-" + row.dataset.checklistTask;
-    if (data.plan.items.some((item) => item.id === id)) {
-      move(id, date);
-      return;
-    }
-    if (!data.plan.startDate) {
-      message(
-        "Set the project start under Working days & dates before adding checklist tasks to the calendar.",
-      );
-      return;
-    }
-    const addToDay = (chosen) => {
+    const title = row.dataset.title;
+    const scheduleOn = (chosen, saveOnDrop) => {
       const startDay = M.dates(data.plan, 1000).indexOf(chosen) + 1;
       if (!startDay)
         throw Error("Choose a working day on or after the project start.");
-      return review({
-        type: "item",
-        item: {
-          id,
-          title: row.dataset.title,
-          startDay,
-          duration: 1,
-          status: "planned",
-          visible: false,
-        },
-      });
+      const item = data.plan.items.find((task) => task.id === id);
+      return review(
+        item
+          ? { type: "move", id, startDay, cascade: false }
+          : {
+              type: "item",
+              item: {
+                id,
+                title,
+                startDay,
+                duration: 1,
+                status: "planned",
+                visible: false,
+              },
+            },
+        { saveOnDrop },
+      );
     };
-    if (date) return addToDay(date);
+    if (!data.plan.startDate) {
+      if (date && !M.working(data.plan, date))
+        throw Error(
+          "Choose a working day. You can change working days in Working days & dates.",
+        );
+      modal(
+        "Set the project start",
+        `<p>Set a start date to schedule ${e(title)}.${date ? " Existing Day 1 tasks will use this start date." : ""}</p>${field("startDate", "Project start date", date || "", "date", "required")}`,
+        "Review start date",
+        (form) => {
+          const startDate = form.get("startDate");
+          const chosen = date || startDate;
+          const datedPlan = { ...data.plan, startDate };
+          if (!M.dates(datedPlan, 1000).includes(chosen)) {
+            throw Error(
+              "Choose a project start that puts the task on a working day.",
+            );
+          }
+          return review(
+            { type: "settings", settings: { startDate } },
+            {
+              afterSave: async () => {
+                try {
+                  await scheduleOn(chosen, true);
+                } catch (error) {
+                  message(
+                    "Project start saved. Task could not be scheduled. " +
+                      error.message,
+                  );
+                }
+              },
+            },
+          );
+        },
+      );
+      return;
+    }
+    if (date) return scheduleOn(date, true);
+    if (data.plan.items.some((item) => item.id === id)) return move(id);
     modal(
       "Schedule checklist task",
-      `<p>${e(row.dataset.title)}</p>${field("date", "Working day", M.dates(data.plan, 1)[0], "date", "required")}<p>This adds an internal task to the draft schedule. The original checklist item stays in Workroom.</p>`,
+      `<p>${e(title)}</p>${field("date", "Working day", M.dates(data.plan, 1)[0], "date", "required")}<p>This adds an internal task to the draft schedule. The original checklist item stays in Workroom.</p>`,
       "Review change",
-      (form) => addToDay(form.get("date")),
+      (form) => scheduleOn(form.get("date"), false),
     );
   }
+
   function move(id, date) {
     const item = data.plan.items.find((i) => i.id === id);
     if (!item || M.fixed(item)) {
@@ -510,14 +561,20 @@ export async function mountSchedule(
     const cell = event.target.closest("[data-drop-date]");
     const task = draggedTask;
     draggedTask = null;
-    if (!cell || !task || !container.contains(task)) return;
+    if (!cell || !task || !container.contains(task) || !live()) return;
     event.preventDefault();
+    if (savingDrop) return;
     try {
-      if (task.dataset.checklistTask)
+      if (task.dataset.checklistTask) {
+        savingDrop = true;
+        message("Scheduling task…");
         await placeChecklistTask(task, cell.dataset.dropDate);
-      else move(task.dataset.dragTask, cell.dataset.dropDate);
+        if (dialog?.open) message("");
+      } else move(task.dataset.dragTask, cell.dataset.dropDate);
     } catch (error) {
       message(error.message);
+    } finally {
+      savingDrop = false;
     }
   };
   try {
