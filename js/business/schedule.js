@@ -1,4 +1,4 @@
-import { scheduleDocument } from "./schedule-document.js?v=schedule-1";
+import { scheduleDocument } from "./schedule-document.js?v=schedule-5";
 const M = window.BusinessSchedule;
 const e = (v) =>
   String(v ?? "").replace(
@@ -30,7 +30,7 @@ export function clearSchedule() {
 export async function mountSchedule(
   container,
   jobId,
-  { API, jobs, workers, authorized },
+  { API, jobs, workers, settings, authorized },
 ) {
   clearSchedule();
   const gen = generation;
@@ -94,9 +94,12 @@ export async function mountSchedule(
     current.querySelector("form").onsubmit = async (event) => {
       event.preventDefault();
       const submit = current.querySelector('[type="submit"]');
+      const status = current.querySelector("[data-modal-status]");
       submit.disabled = true;
+      status.textContent = "Working…";
       try {
         await handler(new FormData(event.target), current);
+        if (current.isConnected) status.textContent = "";
       } catch (error) {
         if (live() && current.isConnected)
           current.querySelector("[data-modal-status]").textContent =
@@ -114,6 +117,8 @@ export async function mountSchedule(
     const first = M.add(month, -new Date(month).getUTCDay());
     const dates = p.items.map((i) => ({ ...i, dates: M.itemDates(p, i) }));
     const share = data.share;
+    const internal = p.items.filter((item) => !item.visible);
+    const visibleCount = p.items.length - internal.length;
     container.innerHTML = `<div class="section-head"><h2>${e(job.title)}</h2><button data-job="${e(jobId)}" class="secondary">Back to job</button></div><p role="status" data-s-status></p><section class="panel"><div class="section-head"><div><p class="eyebrow">Project plan · Draft workspace</p><h3>${p.startDate ? `Starts ${e(p.startDate)}` : "Day-by-day plan · Dates not set"}</h3></div><div class="actions">${button("Reload schedule", "reload")}${button("Working days & dates", "settings")}${button("Copy a plan", "copy")}${button("Add task", "add")}</div></div><p>${p.workdays.map((n) => labels[n]).join(", ")}${p.daysOff.length ? ` · ${p.daysOff.length} days off` : ""}. Drag planned tasks onto a calendar day or use Move. Parallel tasks are allowed.</p><p class="${version() !== p.publishedVersion ? "schedule-unpublished" : "help"}">${version() !== p.publishedVersion ? "Unpublished changes — the client still sees the last published schedule." : share ? "Draft matches the last published revision. Linked visits and business details are checked again before publishing." : "Not published yet. Review the client preview before creating a link."}</p>${
       dates
         .map(
@@ -150,7 +155,7 @@ export async function mountSchedule(
       },
     ).join(
       "",
-    )}</div></div></section><section class="panel"><h3>Client schedule</h3><p>Only published client-visible tasks are shared. Private notes, crew names, prices, invoices and other jobs are excluded. Publishing does not send a message.</p><div class="actions">${button("Review & publish", "publish")}${button("Print draft / Save PDF", "print")}${share?.snapshot ? button("View published version", "published") : ""}</div>${share ? `<p>Link ${share.enabled && share.expiresAt > new Date().toISOString() ? "active" : "inactive"} · Expires ${e(share.expiresAt.slice(0, 10))}</p><label>Client link (anyone with it can view)<input readonly value="${e(url())}" data-share-url></label><div class="actions">${button("Copy link", "copyLink")}${button("Extend / enable link", "extend")}${button("Replace link", "rotate")}${share.enabled ? button("Revoke link", "revoke") : ""}</div>` : "<p>No client link yet. Publish a reviewed schedule to create one.</p>"}</section>`;
+    )}</div></div></section><section class="panel" data-client-schedule><h3>Client schedule</h3><p>${visibleCount} client-visible ${visibleCount === 1 ? "task" : "tasks"}. Review and publish to share these with the client.</p><p role="status" data-client-status></p>${internal.length ? `<details ${visibleCount === 0 ? "open" : ""}><summary>Internal tasks (${internal.length})</summary>${internal.map((item) => `<p>${e(item.title)} ${button("Include in client schedule", "include-client", item.id)}</p>`).join("")}</details>` : ""}<div class="actions">${button("Review & publish", "publish")}${visibleCount ? button("Print client draft / Save PDF", "print") : ""}${p.items.length ? button("Print internal draft / Save PDF", "print-internal") : ""}${share?.snapshot ? button("View published version", "published") : ""}</div>${share ? `<p>Link ${share.enabled && share.expiresAt > new Date().toISOString() ? "active" : "inactive"} · Expires ${e(share.expiresAt.slice(0, 10))}</p><label>Client link (anyone with it can view)<input readonly value="${e(url())}" data-share-url></label><div class="actions">${button("Copy link", "copyLink")}${button("Extend / enable link", "extend")}${button("Replace link", "rotate")}${share.enabled ? button("Revoke link", "revoke") : ""}</div>` : "<p>No client link yet. Publish a reviewed schedule to create one.</p>"}</section>`;
   }
   async function review(change, { saveOnDrop = false, afterSave } = {}) {
     const reviewedVersion = version();
@@ -378,12 +383,41 @@ export async function mountSchedule(
       },
     );
   }
+  function clientStatus(text) {
+    if (live())
+      container.querySelector("[data-client-status]").textContent = text;
+  }
+  function printInternal() {
+    const plan = {
+      ...data.plan,
+      items: data.plan.items.map((item) => ({ ...item, visible: true })),
+    };
+    const snapshot = M.projection(plan, job, settings, data.visits);
+    const current = modal(
+      "Print internal draft",
+      `<article class="client-document">${scheduleDocument(snapshot, true, { internal: true })}</article>${button("Print / Save PDF", "print-modal")}`,
+      "Done",
+      (_, current) => current.remove(),
+    );
+    current.querySelector('[data-s-action="print-modal"]').onclick = () =>
+      window.print();
+  }
   async function clientPreview(publish) {
+    if (!data.plan.items.some((item) => item.visible)) {
+      clientStatus(
+        data.plan.items.length
+          ? "All tasks are internal. Choose Include in client schedule beside a task, then review and publish."
+          : "Add at least one task before publishing a client schedule.",
+      );
+      return;
+    }
+    clientStatus("Preparing client schedule…");
     const reviewedVersion = version();
     const preview = await invoke("scheduleClientPreview", {
       version: reviewedVersion,
     });
     if (!live()) return;
+    clientStatus("");
     const requestId = crypto.randomUUID();
     const current = modal(
       publish ? "Review client schedule" : "Print draft schedule",
@@ -398,6 +432,8 @@ export async function mountSchedule(
           );
         if (!live()) return;
         await reload();
+        if (publish)
+          clientStatus("Client schedule published. The link is shown below.");
         current.remove();
       },
     );
@@ -466,6 +502,12 @@ export async function mountSchedule(
         );
       if (action === "visit")
         visitForm(data.visits.find((v) => v.id === value));
+      if (action === "include-client") {
+        const item = data.plan.items.find((entry) => entry.id === value);
+        if (item)
+          await review({ type: "item", item: { ...item, visible: true } });
+      }
+      if (action === "print-internal") printInternal();
       if (action === "publish") await clientPreview(true);
       if (action === "print") await clientPreview(false);
       if (action === "published") {
@@ -534,7 +576,8 @@ export async function mountSchedule(
         render();
       }
     } catch (error) {
-      message(error.message);
+      if (target.closest("[data-client-schedule]")) clientStatus(error.message);
+      else message(error.message);
     } finally {
       target.disabled = false;
     }

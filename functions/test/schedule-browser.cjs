@@ -115,8 +115,31 @@ const server = http.createServer(async (req, res) => {
       .getByLabel("Client-visible description")
       .fill("Prepare the room for new fixtures.");
     await modal().getByLabel("Private notes").fill("PRIVATE CREW NOTE");
+    await modal().getByLabel("Visible on client schedule").uncheck();
     await submit("Review change");
     await apply();
+    await page.getByRole("button", { name: "Review & publish" }).click();
+    await page
+      .locator("[data-client-status]")
+      .getByText(/All tasks are internal/)
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Print internal draft / Save PDF" })
+      .click();
+    assert.match(
+      await modal().innerText(),
+      /INTERNAL DRAFT.*Demolition & prep/s,
+    );
+    assert.doesNotMatch(await modal().innerText(), /PRIVATE CREW NOTE/);
+    await submit("Done");
+    await page
+      .getByRole("button", { name: "Include in client schedule" })
+      .click();
+    await apply();
+    assert.match(
+      await page.locator("[data-client-schedule]").innerText(),
+      /1 client-visible task/,
+    );
     await page.getByRole("button", { name: "Working days & dates" }).click();
     await modal().getByLabel("Project start").fill("2026-12-14");
     await submit("Preview changes");
@@ -138,7 +161,7 @@ const server = http.createServer(async (req, res) => {
       .waitFor();
     assert.match(await modal().innerText(), /2026-12-14 → 2026-12-16/);
     await apply();
-    const dragSource = page.locator("[data-drag-task]");
+    const dragSource = page.locator("article[data-drag-task]");
     await dragSource.hover();
     const box = await dragSource.boundingBox();
     await page.mouse.down();
@@ -169,6 +192,10 @@ const server = http.createServer(async (req, res) => {
     await page.emulateMedia({ media: "screen" });
     await submit("Publish updates");
     await modal().waitFor({ state: "detached" });
+    await page
+      .locator("[data-client-status]")
+      .getByText(/Client schedule published/)
+      .waitFor();
     const link = await page.locator("[data-share-url]").inputValue();
     assert.match(link, /project-schedule.html#[a-f0-9]{64}$/);
     await page.screenshot({
