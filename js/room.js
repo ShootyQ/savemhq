@@ -21,7 +21,7 @@ import {
   query,
   where,
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-import { mountRoom, route, preference } from "./room-shell.js?v=checklist-1";
+import { mountRoom, route, preference } from "./room-shell.js?v=checklist-2";
 
 const entry = document.querySelector("#entry-status");
 const page = entry
