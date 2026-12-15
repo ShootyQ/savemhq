@@ -355,7 +355,6 @@ const createEntryCard = (item, indexOffset, { cardRole = "standard", styleVarian
             <img
               src="${escapeHtml(photoUrl)}"
               alt="${escapeHtml(`${item.title} photo ${photoIndex + 1}`)}"
-              loading="lazy"
               crossorigin="anonymous"
               referrerpolicy="no-referrer"
             />
