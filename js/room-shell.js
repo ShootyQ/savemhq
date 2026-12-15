@@ -378,6 +378,28 @@ export function mountRoom({ page, user, apps, watch, params, actions }) {
     : null;
   // Business and Workroom use the same checklist. Only attach it with both grants.
   function renderJobTasks() {
+    const schedule = $("[data-schedule-checklist]");
+    if (schedule) {
+      const tasks = (data.tasks || []).filter(
+        (task) =>
+          task.source === "room-job" &&
+          task.projectId === schedule.dataset.scheduleChecklist &&
+          task.status !== "done",
+      );
+      const html = `<h3>Job checklist</h3><p class="help">Drag a task to a working day below or choose Schedule. Checklist tasks are added to the project draft as internal work.</p>${
+        tasks
+          .map(
+            (task) =>
+              `<div class="schedule-task" draggable="true" data-checklist-task="${esc(task.id)}" data-title="${esc(task.title)}"><strong>${esc(task.title)}</strong><button type="button" class="secondary" data-s-action="schedule-checklist">Schedule</button></div>`,
+          )
+          .join("") || "<p>No open checklist tasks for this job.</p>"
+      }`;
+      if (schedule.innerHTML !== html && schedule.dataset.rendered !== html) {
+        schedule.innerHTML = html;
+        schedule.dataset.rendered = html;
+      }
+      schedule.hidden = false;
+    }
     const node = $("[data-hub-tasks]");
     if (!node) return;
     node.hidden = false;
@@ -431,15 +453,28 @@ export function mountRoom({ page, user, apps, watch, params, actions }) {
     };
   }
   if (page === "Business" && personal) {
-    const observer = new MutationObserver(renderJobTasks);
-    observer.observe($("#content"), { childList: true });
+    const observer = new MutationObserver((changes) => {
+      const selector = "[data-hub-tasks], [data-schedule-checklist]";
+      if (
+        changes.some(({ addedNodes }) =>
+          [...addedNodes].some(
+            (node) =>
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector)),
+          ),
+        )
+      )
+        renderJobTasks();
+    });
+    observer.observe($("#content"), { childList: true, subtree: true });
     signal.signal.addEventListener("abort", () => {
       observer.disconnect();
-      const node = $("[data-hub-tasks]");
-      if (node) {
-        node.hidden = true;
-        node.replaceChildren();
-      }
+      document
+        .querySelectorAll("[data-hub-tasks], [data-schedule-checklist]")
+        .forEach((node) => {
+          node.hidden = true;
+          node.replaceChildren();
+        });
     });
     renderJobTasks();
   }
