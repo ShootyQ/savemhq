@@ -104,7 +104,7 @@
       import { mountSiteHeader } from "./js/header-component.js";
       import { initHeaderShell } from "./js/header-shell.js";
       import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
-      import { escapeHtml } from "./js/road-trip-shared.js";
+      import { escapeHtml, ROAD_TRIP_ID } from "./js/road-trip-shared.js?v=20261220";
       import {
         createSharedStatesGamePreviewState,
         ensureSharedStatesGame,
@@ -112,7 +112,7 @@
         ROAD_TRIP_SHARED_STATES,
         subscribeToSharedStatesGame,
         toggleSharedStatesGameState,
-      } from "./js/road-trip-games-shared.js";
+      } from "./js/road-trip-games-shared.js?v=20261220";
 
       mountSiteHeader({
         brandHref: "index.html",
@@ -125,7 +125,7 @@
         ],
       });
 
-      const RECENT_STATES_STORAGE_KEY = "savemhq-road-trip-shared-states-recent";
+      const RECENT_STATES_STORAGE_KEY = "savemhq-road-trip-shared-states-recent-" + ROAD_TRIP_ID;
       const statusText = document.getElementById("road-trip-states-status");
       const uniqueCountValue = document.getElementById("road-trip-states-unique-count");
       const remainingCountValue = document.getElementById("road-trip-states-remaining-count");

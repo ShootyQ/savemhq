@@ -20,10 +20,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 import { app, db, getKnownUserProfile, getPersonFromEmail } from "./auth-shared.js";
 
-export const ROAD_TRIP_ID = "carlsons-insane-road-trip-2026";
-export const ROAD_TRIP_TITLE = "Carlsons Insane Road Trip";
+const archivedTripId = "carlsons-insane-road-trip-2026";
+const archivePages = new Set(["carlsons-road-trip.html", "carlsons-road-trip-book.html", "carlsons-road-trip-games.html"]);
+const archiveView = archivePages.has(window.location.pathname.split("/").at(-1))
+  && new URLSearchParams(window.location.search).get("trip") === archivedTripId;
 
-export const ROAD_TRIP_ROUTE_POINTS = [
+export const ROAD_TRIP_ARCHIVE_QUERY = "?trip=" + archivedTripId;
+export const ROAD_TRIP_IS_ARCHIVED = archiveView;
+export const ROAD_TRIP_ID = archiveView ? archivedTripId : "carlsons-road-trip-2026-12-20";
+export const ROAD_TRIP_TITLE = archiveView ? "Carlsons Insane Road Trip" : "Carlsons Road Trip · December 20, 2026";
+
+export const ROAD_TRIP_ROUTE_POINTS = archiveView ? [
   { name: "Minneapolis", lat: 44.9778, lng: -93.265, leg: "Minneapolis to Nashville", stop: true },
   { name: "Des Moines", lat: 41.5868, lng: -93.625, leg: "Minneapolis to Nashville", stop: false },
   { name: "St. Louis", lat: 38.627, lng: -90.1994, leg: "Minneapolis to Nashville", stop: false },
@@ -36,7 +43,7 @@ export const ROAD_TRIP_ROUTE_POINTS = [
   { name: "Milwaukee", lat: 43.0389, lng: -87.9065, leg: "Asheville to Minneapolis via Wisconsin", stop: false },
   { name: "Wisconsin Dells", lat: 43.6275, lng: -89.7709, leg: "Asheville to Minneapolis via Wisconsin", stop: false },
   { name: "Minneapolis", lat: 44.9778, lng: -93.265, leg: "Asheville to Minneapolis via Wisconsin", stop: true },
-];
+] : [];
 
 export const ROAD_TRIP_EVENT_TYPES = {
   "kid-said": { label: "Quotes", badge: "", className: "is-quote" },

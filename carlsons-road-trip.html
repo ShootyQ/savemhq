@@ -23,18 +23,18 @@
       <section class="hero section">
         <div class="container hero-inner trip-hero-grid">
           <div class="home-hero-copy">
-            <p class="tagline">Minneapolis -> Nashville -> Asheville -> Wisconsin -> Home</p>
+            <p class="tagline" id="trip-tagline">Starts Sunday, December 20, 2026</p>
             <h1>Carlsons Insane Road Trip</h1>
-            <p class="subheadline">
+            <p class="subheadline" id="trip-intro">
               A simple live page for family and friends to follow along, see where we have been, and catch the best little moments from the van.
             </p>
-            <div class="hero-surface">
+            <div class="hero-surface" data-current-trip>
               <p class="intro">
                 This is the easiest place to check in from home. New notes and map pins show up here automatically as we post them from the road.
               </p>
               <p class="wink">The map updates when we submit a moment, so it works more like a live scrapbook than a constant GPS tracker.</p>
             </div>
-            <div class="hero-actions trip-live-links">
+            <div class="hero-actions trip-live-links" data-current-trip>
               <a class="btn btn-primary" href="#trip-map-section">Open Live Map</a>
               <a class="btn btn-primary" href="carlsons-road-trip-log.html">Open Quick Logger</a>
               <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Open Games Hub</a>
@@ -43,6 +43,9 @@
               <a class="btn btn-secondary" href="carlsons-road-trip-states.html">Open Shared States</a>
               <a class="btn btn-secondary" href="carlsons-photo-proof-challenges.html">Open Photo Challenges</a>
               <a class="btn btn-secondary" href="carlsons-road-trip-log.html">Go To Logging</a>
+            </div>
+            <div class="hero-actions" id="trip-record-links">
+              <a class="btn btn-secondary" href="carlsons-road-trip.html?trip=carlsons-insane-road-trip-2026">View Previous Trip</a>
             </div>
           </div>
         </div>
@@ -119,7 +122,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-current-trip>
         <div class="container">
           <p class="section-kicker">Trip Shelf</p>
           <h2>Games, Logs, And Live Scoreboards</h2>
@@ -205,6 +208,8 @@
       import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
       import {
         deleteRoadTripEvent,
+        ROAD_TRIP_ARCHIVE_QUERY,
+        ROAD_TRIP_IS_ARCHIVED,
         ROAD_TRIP_EVENT_TYPES,
         ROAD_TRIP_REACTION_OPTIONS,
         ROAD_TRIP_ROUTE_POINTS,
@@ -214,7 +219,18 @@
         setRoadTripEventReaction,
         subscribeToRoadTripEventReactions,
         subscribeToRoadTripEvents,
-      } from "./js/road-trip-shared.js";
+      } from "./js/road-trip-shared.js?v=20261220";
+
+      if (ROAD_TRIP_IS_ARCHIVED) {
+        document.getElementById("trip-tagline").textContent = "Previous trip · 2026";
+        document.getElementById("trip-intro").textContent = "Minneapolis → Nashville → Asheville → Wisconsin → Home";
+        document.getElementById("trip-record-links").innerHTML = `
+          <a class="btn btn-primary" href="carlsons-road-trip.html">Back to Current Trip</a>
+          <a class="btn btn-secondary" href="carlsons-road-trip-book.html${ROAD_TRIP_ARCHIVE_QUERY}">Open Trip Scrapbook</a>
+          <a class="btn btn-secondary" href="carlsons-road-trip-games.html${ROAD_TRIP_ARCHIVE_QUERY}">View Game Scores</a>
+        `;
+        document.querySelectorAll("[data-current-trip]").forEach((element) => element.remove());
+      }
 
       mountSiteHeader({
         brandHref: "index.html",
@@ -245,6 +261,7 @@
       let allEvents = [];
       let map = null;
       let eventLayer = null;
+      let hasCenteredOnPins = false;
       let reactionMap = new Map();
       let reactionUnsubscribers = new Map();
       let approvalPerson = "";
@@ -326,7 +343,7 @@
                   class="trip-reaction-chip ${isSelected ? "is-selected" : ""}"
                   type="button"
                   data-reaction-event-id="${escapeHtml(eventId)}"
-                  data-reaction-id="${escapeHtml(reactionOption.id)}"
+                  data-reaction-id="${escapeHtml(reactionOption.id)}" ${ROAD_TRIP_IS_ARCHIVED ? "disabled" : ""}
                   aria-pressed="${isSelected ? "true" : "false"}"
                 >
                   <span aria-hidden="true">${escapeHtml(reactionOption.emoji)}</span>
@@ -434,7 +451,12 @@
 
         eventLayer = window.L.layerGroup().addTo(map);
         const tripBounds = window.L.latLngBounds(ROAD_TRIP_ROUTE_POINTS.map((point) => [point.lat, point.lng]));
-        map.fitBounds(tripBounds, { padding: [24, 24] });
+        if (tripBounds.isValid()) {
+          map.fitBounds(tripBounds, { padding: [24, 24] });
+          hasCenteredOnPins = true;
+        } else {
+          map.setView([39.8, -98.6], 4);
+        }
         scheduleMapRefresh();
       };
 
@@ -479,6 +501,7 @@
       };
 
       const canDeleteEvent = (event) => {
+        if (ROAD_TRIP_IS_ARCHIVED) return false;
         if (isAdmin) {
           return true;
         }
@@ -594,6 +617,14 @@
 
         eventLayer.clearLayers();
 
+        if (!hasCenteredOnPins) {
+          const pins = events.filter((event) => Number.isFinite(event.lat) && Number.isFinite(event.lng));
+          if (pins.length) {
+            map.fitBounds(pins.map((event) => [event.lat, event.lng]), { padding: [24, 24], maxZoom: 12 });
+            hasCenteredOnPins = true;
+          }
+        }
+
         events
           .filter((event) => Number.isFinite(event.lat) && Number.isFinite(event.lng))
           .forEach((event) => {
@@ -669,6 +700,7 @@
       initializeMap();
 
       tripFeedList.addEventListener("click", async (event) => {
+        if (ROAD_TRIP_IS_ARCHIVED) return;
         const target = event.target;
         if (!(target instanceof Element)) {
           return;
@@ -776,7 +808,9 @@
           const canAccessRoadTrip = Boolean(user) && hasSectionAccess({ isAdmin, approvalStatus, approvalSections, userEmail: user?.email }, "road-trip");
           canDeleteOwnEvents = canAccessRoadTrip;
 
-          if (!user) {
+          if (ROAD_TRIP_IS_ARCHIVED) {
+            updateFeedStatus("Saved trip timeline");
+          } else if (!user) {
             updateFeedStatus("Sign in as an approved logger to remove a mistaken post.");
           } else if (isAdmin) {
             updateFeedStatus("Signed in as admin. You can delete any road-trip log.");

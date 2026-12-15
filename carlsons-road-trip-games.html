@@ -100,7 +100,7 @@
       import { mountSiteHeader } from "./js/header-component.js";
       import { initHeaderShell } from "./js/header-shell.js";
       import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
-      import { escapeHtml, formatEventTime } from "./js/road-trip-shared.js";
+      import { escapeHtml, formatEventTime, ROAD_TRIP_IS_ARCHIVED, ROAD_TRIP_ARCHIVE_QUERY } from "./js/road-trip-shared.js?v=20261220";
       import {
         ensureAlphabetGame,
         ensureKidsSaidItBingoGame,
@@ -112,7 +112,14 @@
         subscribeToKidsSaidItBingo,
         subscribeToScavengerHunt,
         subscribeToSharedStatesGame,
-      } from "./js/road-trip-games-shared.js";
+      } from "./js/road-trip-games-shared.js?v=20261220";
+
+      if (ROAD_TRIP_IS_ARCHIVED) {
+        document.querySelector("h1").textContent = "Previous Trip Game Scores";
+        document.querySelector(".subheadline").textContent = "Saved scores from the Nashville and Asheville trip.";
+        document.querySelector(".hero-surface").remove();
+        document.querySelector(".hero-actions").innerHTML = `<a class="btn btn-secondary" href="carlsons-road-trip.html${ROAD_TRIP_ARCHIVE_QUERY}">Back to Previous Trip</a>`;
+      }
 
       mountSiteHeader({
         brandHref: "index.html",
@@ -210,7 +217,7 @@
                   <p class="small-note">${summaryLabel}</p>
                 </div>
                 <div class="trip-game-tile-action">
-                  ${game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Open Game</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
+                  ${ROAD_TRIP_IS_ARCHIVED ? "" : game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Open Game</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
                 </div>
               </article>
             `;
@@ -225,7 +232,7 @@
 
       initHeaderAuth({
         onStateChange: async ({ user, isAdmin, approvalStatus, approvalSections }) => {
-          if (!(user && hasSectionAccess({ isAdmin, approvalStatus, approvalSections, userEmail: user.email }, "road-trip"))) {
+          if (ROAD_TRIP_IS_ARCHIVED || !(user && hasSectionAccess({ isAdmin, approvalStatus, approvalSections, userEmail: user.email }, "road-trip"))) {
             return;
           }
 
@@ -244,7 +251,7 @@
         onData: (state) => {
           bingoState = state;
           gamesStatus.textContent = state
-            ? `Round ${state.round} is live. Score updates land here automatically.`
+            ? ROAD_TRIP_IS_ARCHIVED ? `Last saved round: ${state.round}.` : `Round ${state.round} is live. Score updates land here automatically.`
             : "Waiting for the first bingo round to initialize.";
           renderSummary();
           renderGames();
