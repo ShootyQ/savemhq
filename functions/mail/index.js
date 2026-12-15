@@ -59,6 +59,15 @@ exports.businessMailCommand = onCall(
       throw new HttpsError("unauthenticated", "Sign in to continue.");
     try {
       const uid = request.auth.uid;
+      if (request.data?.ownerId && request.data.ownerId !== uid) {
+        const owner = require("../accounting/service").id(request.data.ownerId);
+        return await service.guestCommand(
+          owner,
+          uid,
+          request.auth.token,
+          request.data,
+        );
+      }
       await service.authorize(uid);
       if (request.data?.action === "connect") return await oauth.start(uid);
       return await service.command(uid, request.data || {});
@@ -164,7 +173,14 @@ exports.businessMailAccountingInvoice = onDocumentCreated(
   },
   async (event) => {
     const d = event.data.data();
-    if (d.kind !== "invoice" || d.source === "portal" || d.opening) return;
+    if (
+      d.kind !== "invoice" ||
+      d.source === "portal" ||
+      d.opening ||
+      d.replaces ||
+      d.skipAutoEmail
+    )
+      return;
     try {
       await scheduler.invoice(
         event.params.ownerUid,

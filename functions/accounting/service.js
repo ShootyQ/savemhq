@@ -2,6 +2,7 @@
 const { isDeepStrictEqual } = require("node:util");
 const crypto = require("node:crypto"),
   M = require("./model");
+const B = require("./books");
 const { fail, text, integer, date } = M;
 const id = (value) =>
   /^[A-Za-z0-9_-]{1,100}$/.test(String(value || ""))
@@ -141,6 +142,7 @@ function context(db, tx, uid, requestId, now) {
   }
   async function reverse(journalId, day, reason, cashDate = day) {
     const old = await get("journals", journalId);
+    unlocked(old.date, old.cashDate);
     await ensureUnreconciled(journalId);
     const status = await get("journalStatus", journalId, true);
     if (status?.reversedBy) fail("This transaction is already reversed.");
@@ -803,7 +805,9 @@ function context(db, tx, uid, requestId, now) {
   };
 }
 function createService(db, clock = () => new Date().toISOString()) {
-  return async (uid, input) => {
+  return async (actor, input, token = {}) => {
+    const uid = input.ownerId || actor;
+    id(actor);
     id(uid);
     id(input.requestId);
     const now = clock(),
@@ -813,7 +817,7 @@ function createService(db, clock = () => new Date().toISOString()) {
         month: "2-digit",
         day: "2-digit",
       }).format(new Date(now)),
-      fingerprint = hash(JSON.stringify(input));
+      fingerprint = hash(JSON.stringify([actor, input]));
     return db.runTransaction(async (tx) => {
       const approval = (
         await tx.get(db.collection("loginApprovals").doc(uid))
@@ -824,16 +828,59 @@ function createService(db, clock = () => new Date().toISOString()) {
       )
         fail("Handyman Business approval is required.");
       const c = context(db, tx, uid, input.requestId, now),
-        prior = await c.get("requests", input.requestId, true);
+        member = actor === uid ? null : await c.get("members", "guest", true);
+      if (actor !== uid && input.action !== "acceptInvite") {
+        if (!member) fail("Books access is inactive.");
+        if (
+          ["saveVendor", "saveAccount", "saveCustomer"].includes(input.action)
+        ) {
+          const type = {
+            saveVendor: "vendors",
+            saveAccount: "accounts",
+            saveCustomer: "clients",
+          }[input.action];
+          const key = id(input.id || input.requestId);
+          const existing =
+            type === "clients"
+              ? (await tx.get(c.business.collection(type).doc(key))).exists
+              : await c.get(type, key, true);
+          B.authorize(member, actor, token, {
+            action: input.action,
+            id: existing ? key : null,
+          });
+        } else B.authorize(member, actor, token, input);
+      }
+      if (input.action === "contacts") {
+        const clients = await tx.get(c.business.collection("clients"));
+        return {
+          clients: clients.docs.map((d) => {
+            const {
+              name,
+              email = "",
+              address = "",
+              phone = "",
+              archived = false,
+              version = 0,
+            } = d.data();
+            return { id: d.id, name, email, address, phone, archived, version };
+          }),
+        };
+      }
+      const prior = await c.get("requests", input.requestId, true);
       if (prior) {
-        if (prior.fingerprint !== fingerprint)
+        if (
+          prior.fingerprint !== fingerprint &&
+          !(actor === uid && prior.fingerprint === hash(JSON.stringify(input)))
+        )
           fail("Request identifier already used.");
         return prior.result;
       }
       const cfg = await c.settings(),
+        previousClose = cfg.closedThrough || "",
         p = input.payload || {},
         key = input.id ? id(input.id) : input.requestId;
-      let result = { ok: true, id: key };
+      let result = { ok: true, id: key },
+        audit = {};
       if (input.action === "initialize") {
         if (cfg.startDate) fail("The books have already been initialized.");
         const startDate = date(p.startDate);
@@ -849,8 +896,38 @@ function createService(db, clock = () => new Date().toISOString()) {
         });
       } else {
         if (!cfg.startDate) fail("Set up the books first.");
-        if (input.action === "saveAccount") {
+        if (["invite", "acceptInvite"].includes(input.action)) {
+          if (!cfg.active) fail("Activate the books before inviting a guest.");
+          await B.membership(c, input.action, p, actor, token, cfg);
+        } else if (input.action === "saveCustomer") {
+          const ref = c.business.collection("clients").doc(key);
+          const before = (await tx.get(ref)).data() || {};
+          if ((before.version || 0) !== (p.version || 0))
+            fail("Customer changed. Reload before editing.");
+          if (!text(p.name, 120)) fail("Customer name required.");
+          const data = {
+            ...before,
+            name: text(p.name, 120),
+            email: text(p.email, 200),
+            phone: text(p.phone, 80),
+            address: text(p.address, 1000),
+            archived: p.archived === true,
+            version: (before.version || 0) + 1,
+            createdAt: before.createdAt || now,
+            updatedAt: now,
+          };
+          c.writes.set("clients/" + key, { ref, data });
+          const summary = (x) => ({
+            name: x.name || "",
+            email: x.email || "",
+            phone: x.phone || "",
+            address: x.address || "",
+            archived: !!x.archived,
+          });
+          audit = { before: summary(before), after: summary(data) };
+        } else if (input.action === "saveAccount") {
           const old = await c.get("accounts", key, true);
+          audit = { before: old, collection: "accounts" };
           if (old && (p.version || 0) !== old.version)
             fail("Account changed. Reload before editing.");
           const code = text(p.code, 8);
@@ -861,6 +938,25 @@ function createService(db, clock = () => new Date().toISOString()) {
           )
             fail("Enter an account name, numeric code, and valid type.");
           const accounts = await c.list("accounts");
+          const parentId =
+            p.parentId === undefined ? old?.parentId || "" : p.parentId;
+          if (
+            p.archived &&
+            accounts.some((a) => a.parentId === key && !a.archived)
+          )
+            fail("Move or archive active subaccounts first.");
+          const seen = new Set([key]);
+          for (let parent = parentId; parent; ) {
+            if (seen.has(parent))
+              fail("An account cannot be its own ancestor.");
+            seen.add(parent);
+            const a = await c.account(parent);
+            if (a.type !== p.type || a.control || old?.control)
+              fail(
+                "Choose a parent of the same type outside control accounts.",
+              );
+            parent = a.parentId;
+          }
           if (accounts.some((a) => a.id !== key && a.code === code))
             fail("Account code already exists.");
           if (old && (old.type !== p.type || old.bank !== (p.bank === true)))
@@ -895,6 +991,7 @@ function createService(db, clock = () => new Date().toISOString()) {
           }
           c.put("accounts", key, {
             code,
+            parentId,
             name: text(p.name, 120),
             type: p.type,
             bank: p.bank === true,
@@ -904,6 +1001,7 @@ function createService(db, clock = () => new Date().toISOString()) {
           });
         } else if (input.action === "saveVendor") {
           const old = await c.get("vendors", key, true);
+          audit = { before: old, collection: "vendors" };
           if (old && (p.version || 0) !== old.version)
             fail("Vendor changed. Reload before editing.");
           if (!text(p.name, 120)) fail("Vendor name is required.");
@@ -1216,8 +1314,14 @@ function createService(db, clock = () => new Date().toISOString()) {
         } else {
           if (!cfg.active)
             fail("Review opening balances and activate the books first.");
-          if (input.action === "issueDocument") await c.issueDocument(p, key);
-          else if (input.action === "payDocument")
+          if (input.action === "issueDocument") {
+            const doc = await c.issueDocument(
+              { ...p, jobId: "", sourceId: "", taxCents: undefined },
+              key,
+            );
+            if (member && !member.rights.includes("email"))
+              c.put("documents", key, { ...doc, skipAutoEmail: true });
+          } else if (input.action === "payDocument")
             await c.settle(
               id(p.documentId),
               p.amountCents,
@@ -1268,7 +1372,8 @@ function createService(db, clock = () => new Date().toISOString()) {
               journalId: journal.id,
               createdAt: now,
             });
-          } else if (input.action === "deposit") await c.deposit(p, key);
+          } else if (input.action === "deposit")
+            await c.deposit({ ...p, source: "accounting", jobId: "" }, key);
           else if (input.action === "applyDeposit")
             await c.applyDeposit(p, key);
           else if (input.action === "refundDeposit") {
@@ -1284,7 +1389,10 @@ function createService(db, clock = () => new Date().toISOString()) {
               date(p.date),
               text(p.reason) || "Deposit refund",
               [
-                line("deposits", n, { contactId: dep.contactId, documentId: dep.id }),
+                line("deposits", n, {
+                  contactId: dep.contactId,
+                  documentId: dep.id,
+                }),
                 line(bank.id, -n),
               ],
               {
@@ -1301,33 +1409,47 @@ function createService(db, clock = () => new Date().toISOString()) {
               remainingCents: dep.remainingCents - n,
             });
           } else if (input.action === "bankTransaction")
-            await c.bankTransaction(p, key);
-          else if (input.action === "transfer") {
-            if (p.fromAccountId === p.toAccountId)
-              fail("Choose two different accounts.");
-            const from = await c.account(p.fromAccountId, true),
-              to = await c.account(p.toAccountId, true),
-              n = integer(p.amountCents);
-            if (!n) fail("Transfer must be positive.");
-            await c.post(
-              "transfer",
-              date(p.date),
-              p.description || "Transfer / credit-card payment",
-              [line(to.id, n), line(from.id, -n)],
+            await c.bankTransaction({ ...p, source: "accounting" }, key);
+          else if (input.action === "transfer" || input.action === "journal")
+            await B.adjustment(
+              c,
+              input.action === "transfer" ? "transfer" : "manual-journal",
+              p,
             );
-          } else if (input.action === "journal") {
-            if (!text(p.reason)) fail("Describe the purpose of this journal.");
-            for (const l of p.lines || []) {
-              const a = await c.account(l.accountId);
-              if (a.control || a.bank)
-                fail(
-                  "Use the banking, opening, document or deposit forms for bank/control accounts.",
-                );
-            }
-            await c.post("manual-journal", date(p.date), p.reason, p.lines);
-          } else if (input.action === "reverseTransaction") {
+          else if (["correct", "void"].includes(input.action)) {
+            const preview = await B.correct(
+              c,
+              key,
+              p,
+              input.action === "void",
+              member,
+            );
+            if (input.preview === true) return preview;
+            if (preview.review !== input.review)
+              fail("Ledger changed. Review this correction again.");
+            result.journalIds = preview.entries.map((j) => j.id);
+          } else if (input.action === "bankRule") {
+            await c.account(p.bankAccountId, true);
+            const category = await c.account(p.accountId);
+            if (!text(p.pattern, 80) || category.bank || category.control)
+              fail("Enter a description phrase and a category.");
+            c.put("bankRules", key, {
+              bankAccountId: p.bankAccountId,
+              accountId: p.accountId,
+              pattern: text(p.pattern, 80),
+              disabled: p.disabled === true,
+            });
+          } else if (input.action === "reviewPeriod")
+            return B.checkClose(c, date(p.date));
+          else if (input.action === "reverseTransaction") {
             if (!text(p.reason)) fail("A correction reason is required.");
             const j = await c.get("journals", key);
+            if (
+              member &&
+              j.kind === "manual-journal" &&
+              !member.rights.includes("journal")
+            )
+              fail("Journal permission required.");
             if (
               !["bank-transaction", "transfer", "manual-journal"].includes(
                 j.kind,
@@ -1347,6 +1469,20 @@ function createService(db, clock = () => new Date().toISOString()) {
             )
               fail("Choose a valid close date on or before today.");
             if (p.confirm !== true) fail("Confirm the close date.");
+            const review = await B.checkClose(c, day);
+            if (Object.values(review.checks).some(Boolean))
+              fail("Resolve the balance differences before closing.");
+            if (review.warnings.length && !text(p.reason))
+              fail("Document the unresolved items before closing.");
+            if (p.review && review.revision !== p.review)
+              fail("Review changed. Refresh the checklist.");
+            c.put("closes", input.requestId, {
+              ...review,
+              date: day,
+              actor,
+              createdAt: now,
+              reason: text(p.reason),
+            });
             c.changeSettings({ closedThrough: day });
           } else if (input.action === "reopenPeriod") {
             if (!text(p.reason))
@@ -1362,7 +1498,7 @@ function createService(db, clock = () => new Date().toISOString()) {
               duplicates = 0;
             for (let i = 0; i < p.rows.length; i++) {
               const r = p.rows[i];
-              date(r.date);
+              c.unlocked(r.date);
               const n = integer(r.amountCents, -10000000000);
               if (!n || !text(r.description))
                 fail(
@@ -1401,6 +1537,7 @@ function createService(db, clock = () => new Date().toISOString()) {
             input.action === "categorizeStatement"
           ) {
             const row = await c.get("statementRows", key);
+            c.unlocked(row.date);
             if (row.status !== "pending")
               fail("Statement row is already matched.");
             const j =
@@ -1408,6 +1545,7 @@ function createService(db, clock = () => new Date().toISOString()) {
                 ? await c.bankTransaction(
                     {
                       ...p,
+                      source: "accounting",
                       bankAccountId: row.bankAccountId,
                       date: row.date,
                       description: row.description,
@@ -1438,10 +1576,12 @@ function createService(db, clock = () => new Date().toISOString()) {
             c.put("statementRows", row.id, {
               ...row,
               status: "matched",
+              categorized: input.action === "categorizeStatement",
               journalId: j.id,
             });
           } else if (input.action === "unmatchStatement") {
             const row = await c.get("statementRows", key);
+            c.unlocked(row.date);
             if (row.status !== "matched")
               fail("This statement row is not matched.");
             const status = await c.get("journalStatus", row.journalId, true);
@@ -1518,6 +1658,7 @@ function createService(db, clock = () => new Date().toISOString()) {
               endingBalanceCents: ending,
               journalIds: p.journalIds,
               status: "closed",
+              actor,
               createdAt: now,
             });
           } else if (input.action === "reopenReconciliation") {
@@ -1551,8 +1692,16 @@ function createService(db, clock = () => new Date().toISOString()) {
           } else fail("Unsupported accounting action.");
         }
       }
+      if (audit.collection) audit.after = await c.get(audit.collection, key);
       c.put("activity", input.requestId, {
+        ...audit,
         action: input.action,
+        actor,
+        journalIds: [...c.writes]
+          .filter(([path]) => path.startsWith("journals/"))
+          .map(([, w]) => w.data.id),
+        date: text(p.date, 10),
+        previousClose,
         recordId: key,
         reason: text(p.reason),
         createdAt: now,

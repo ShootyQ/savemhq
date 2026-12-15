@@ -8,5 +8,8 @@ const invoke = httpsCallable(
   getFunctions(getApp(), "us-central1"),
   "businessMailCommand",
 );
+const ownerId =
+  location.pathname.endsWith("/accounting.html") &&
+  new URLSearchParams(location.search).get("book");
 export const command = async (action, payload = {}) =>
-  (await invoke({ action, payload })).data;
+  (await invoke({ action, payload, ...(ownerId ? { ownerId } : {}) })).data;

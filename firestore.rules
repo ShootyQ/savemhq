@@ -64,9 +64,20 @@ service cloud.firestore {
       allow read: if isBusinessOwner(ownerUid);
       allow write: if false;
     }
+    match /bookLinks/{guest}/books/{book} {
+      allow read: if request.auth != null && request.auth.uid == guest;
+    }
+    function booksGuest(ownerUid) {
+      let m = get(/databases/$(database)/documents/accountingBooks/$(ownerUid)/members/guest).data;
+      return request.auth != null && m.active == true && m.uid == request.auth.uid
+        && request.auth.token.email_verified == true && request.auth.token.email.lower() == m.email
+        && m.rights.hasAny(["view"])
+        && get(/databases/$(database)/documents/loginApprovals/$(ownerUid)).data.status == "approved"
+        && get(/databases/$(database)/documents/loginApprovals/$(ownerUid)).data.accessSections.hasAny(["business"]);
+    }
     // All accounting writes are validated by accountingCommand / businessCommand.
     match /accountingBooks/{ownerUid}/{collection}/{recordId} {
-      allow read: if isBusinessOwner(ownerUid) && collection in ["settings", "accounts", "vendors", "vendorCredits", "documents", "settlements", "deposits", "journals", "journalStatus", "transactions", "statementRows", "bankMatches", "reconciliations", "activity"];
+      allow read: if (isBusinessOwner(ownerUid) || booksGuest(ownerUid)) && collection in ["members", "closes", "bankRules", "settings", "accounts", "vendors", "vendorCredits", "documents", "settlements", "deposits", "journals", "journalStatus", "transactions", "statementRows", "bankMatches", "reconciliations", "activity"];
       allow write: if false;
     }
     match /businesses/{ownerUid}/{collection}/{recordId} {

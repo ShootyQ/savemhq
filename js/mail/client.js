@@ -1,4 +1,4 @@
-import { command } from "./api.js?v=mail-1";
+import { command } from "./api.js?v=books-2";
 const e = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,

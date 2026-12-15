@@ -844,3 +844,29 @@ test("per-business submissions reserve spaced slots without affecting another in
     Date.parse("2027-03-01T15:00:00.000Z") + 2000,
   );
 });
+test("guest send is limited to saved recipients, own drafts and current permission", async () => {
+  const f = await fixture(),
+    pointer = await f.invoice(),
+    token = { email: "guest@example.org", email_verified: true };
+  const set = (rights) =>
+    f.db.seed("accountingBooks/owner/members/guest", {
+      uid: "guest",
+      active: true,
+      email: token.email,
+      rights,
+    });
+  const command = (action, payload) =>
+    f.service.guestCommand("owner", "guest", token, { action, payload });
+  set(["view", "email"]);
+  await assert.rejects(command("disconnect"), /Only the owner/);
+  const draft = await command("preview", { pointer });
+  await assert.rejects(
+    command("queue", { ...draft, to: "other@example.org" }),
+    /address/,
+  );
+  set(["view"]);
+  await assert.rejects(command("queue", draft), /permission/);
+  set(["view", "email"]);
+  await command("queue", draft);
+  assert.equal((await f.rows())[0].status, "queued");
+});

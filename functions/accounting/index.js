@@ -8,7 +8,11 @@ exports.accountingCommand = onCall(
     if (!request.auth)
       throw new HttpsError("unauthenticated", "Sign in to continue.");
     try {
-      return await service(request.auth.uid, request.data || {});
+      return await service(
+        request.auth.uid,
+        request.data || {},
+        request.auth.token,
+      );
     } catch (error) {
       if (/approval/.test(error.message))
         throw new HttpsError("permission-denied", error.message);

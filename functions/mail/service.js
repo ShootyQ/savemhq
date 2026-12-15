@@ -44,6 +44,29 @@ function createService(db, deps) {
       return patch;
     });
   }
+  async function guestCommand(owner, actor, token, input) {
+    const ref = db
+      .collection("accountingBooks")
+      .doc(owner)
+      .collection("members")
+      .doc("guest");
+    const verify = async (tx) =>
+      require("../accounting/books").authorize(
+        (await tx.get(ref)).data(),
+        actor,
+        token,
+        { action: "mail" },
+      );
+    await db.runTransaction(verify);
+    const p = input.payload || {};
+    if (
+      input.action === "preview" &&
+      ["invoice", "statement"].includes(p.pointer?.type)
+    )
+      return preview(owner, p.pointer, { verify, actor });
+    if (input.action === "queue") return queue(owner, p, { verify, actor });
+    throw Error("Only the owner manages Gmail and delivery history.");
+  }
   async function preview(uid, pointer, extra = {}) {
     await authorize(uid);
     const cfg = await getSettings(uid);
@@ -80,6 +103,7 @@ function createService(db, deps) {
     const created = now();
     const saved = await db.runTransaction(async (tx) => {
       await authorize(uid, tx);
+      if (extra.verify) await extra.verify(tx);
       const [s, existing] = await Promise.all([
         tx.get(settingsRef(uid)),
         tx.get(ref),
@@ -115,6 +139,7 @@ function createService(db, deps) {
       }
       tx.set(ref, {
         id: key,
+        preparedBy: extra.actor || uid,
         label: snapshot.document.number || "Customer statement",
         customerName: snapshot.customer.name,
         customerId: snapshot.customerId,
@@ -153,11 +178,13 @@ function createService(db, deps) {
       customerId: snapshot.customerId,
     };
   }
-  async function queue(uid, p) {
+  async function queue(uid, p, guest) {
     const ref = deliveryRef(uid, p.deliveryId),
       snap = await ref.get();
     if (!snap.exists) throw Error("Prepare an email first.");
     const draft = snap.data();
+    if (guest && (guest.actor !== draft.preparedBy || p.to !== draft.to))
+      throw Error("Use your own preview and the saved customer address.");
     if (
       draft.status === "queued" ||
       draft.status === "sending" ||
@@ -189,6 +216,7 @@ function createService(db, deps) {
       );
     await db.runTransaction(async (tx) => {
       await authorize(uid, tx);
+      if (guest) await guest.verify(tx);
       const [s, r] = await Promise.all([tx.get(settingsRef(uid)), tx.get(ref)]);
       const live = s.data(),
         d = r.data();
@@ -487,6 +515,7 @@ function createService(db, deps) {
     throw Error("Unsupported email action.");
   }
   return {
+    guestCommand,
     command,
     preview,
     queue,

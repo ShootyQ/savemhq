@@ -64,8 +64,11 @@ const server = http.createServer(async (req, res) => {
           ? "text/css"
           : "text/html",
     );
-    if (url.pathname === '/js/mail/api.js') {
-      res.end(`export const command=async()=>({settings:{connected:false,version:0,reminderDays:[7,14],excluded:[]},configured:false,deliveries:[]});`);return;
+    if (url.pathname === "/js/mail/api.js") {
+      res.end(
+        `export const command=async()=>({settings:{connected:false,version:0,reminderDays:[7,14],excluded:[]},configured:false,deliveries:[]});`,
+      );
+      return;
     }
     if (url.pathname === "/js/accounting/api.js") {
       res.end(
@@ -164,6 +167,67 @@ const server = http.createServer(async (req, res) => {
     await page.locator("[data-pay]").click();
     await fill("amountCents", "55");
     await save();
+    if (process.env.BOOKS_PREVIEW) {
+      await page.goto(base + "/accounting.html?books=1&view=Transactions");
+      await fill("q", "Repair service");
+      await page.locator('[name="kind"]').selectOption("invoice");
+      await page.locator("#book-results button").first().click();
+      await page.locator("[data-amend]").click();
+      assert.equal(
+        await page.locator('[name="lineAmount"]').inputValue(),
+        "100.00",
+      );
+      await fill("lineAmount", "120");
+      await fill("correction", "Revise quote");
+      await page.locator("#save-record").click();
+      await page.getByText("Proposed entries").waitFor();
+      await save();
+      assert.equal(
+        records("documents").find((d) => d.status === "issued").balanceCents,
+        7700,
+      );
+      assert.equal(
+        await page.locator('[name="q"]').inputValue(),
+        "Repair service",
+      );
+      await view("Reports");
+      await page.locator("[data-drill]").first().click();
+      await page.locator("[data-dismiss-book]").click();
+      await view("Banking");
+      await choose("reconcile");
+      await fill("endingBalanceCents", "500");
+      await page.locator("[data-save-draft]").click();
+      await page.locator("#cancel-editor").click();
+      await choose("reconcile");
+      assert.equal(
+        await page.locator('[name="endingBalanceCents"]').inputValue(),
+        "500",
+      );
+      await page.locator("#cancel-editor").click();
+      await view("Access");
+      await page.locator('[name="role"]').selectOption("Accountant");
+      assert.ok(await page.locator('[name="reopen"]').isChecked());
+      await view("Month-end");
+      await fill("date", now, page.locator("#period"));
+      await page.locator("[data-check-close]").click();
+      await page.locator("#checks table").waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator("#book-menu").click();
+      await view("Transactions");
+      await page.screenshot({ path: "/tmp/bkmobile.png", fullPage: true });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.setViewportSize({ width: 1440, height: 1000 });
+
+      assert.deepEqual(errors, []);
+      console.log(
+        "PASS: Books preview edit, partial payment, filters, report drill, draft, access, close review and mobile",
+      );
+      return;
+    }
     await page.locator("[data-document]").click();
     await page.locator("#preview").waitFor({ state: "visible" });
     let document = await page.locator("#document").innerText();

@@ -217,20 +217,205 @@
   }
 }
 
-.accounting-portal .metrics { margin: 20px 0; }
-.accounting-portal .filter-bar { margin-bottom: 18px; }
-.accounting-portal .filter-bar label { min-width: 150px; flex: 1; }
+.accounting-portal .metrics {
+  margin: 20px 0;
+}
+.accounting-portal .filter-bar {
+  margin-bottom: 18px;
+}
+.accounting-portal .filter-bar label {
+  min-width: 150px;
+  flex: 1;
+}
 .accounting-portal .filter-bar input,
-.accounting-portal .filter-bar select { width: 100%; min-width: 0; }
-.accounting-portal .filter-bar button { flex: 0 0 auto; }
+.accounting-portal .filter-bar select {
+  width: 100%;
+  min-width: 0;
+}
+.accounting-portal .filter-bar button {
+  flex: 0 0 auto;
+}
 .accounting-portal #center-directory,
-.accounting-portal #center-transactions { min-width: 0; }
+.accounting-portal #center-transactions {
+  min-width: 0;
+}
 @media print {
-  .accounting-portal .client-document thead { display: table-header-group; }
-  .accounting-portal .client-document tr { break-inside: avoid; }
-  .accounting-portal .client-document .scroll-table { overflow: visible; }
+  .accounting-portal .client-document thead {
+    display: table-header-group;
+  }
+  .accounting-portal .client-document tr {
+    break-inside: avoid;
+  }
+  .accounting-portal .client-document .scroll-table {
+    overflow: visible;
+  }
 }
 
-.accounting-portal #center-directory table { min-width: 720px; }
-.accounting-portal #center-transactions table { min-width: 980px; }
-.accounting-portal #center-transactions td:first-child { white-space: nowrap; }
+.accounting-portal #center-directory table {
+  min-width: 720px;
+}
+.accounting-portal #center-transactions table {
+  min-width: 980px;
+}
+.accounting-portal #center-transactions td:first-child {
+  white-space: nowrap;
+}
+
+/* Opt-in Books workspace */
+.books-preview #book-detail {
+  width: min(780px, 96vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.books-preview #book-detail header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+.books-preview .book-body {
+  padding: 0 1.25rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+.books-preview tr[data-entry] {
+  cursor: pointer;
+}
+.books-preview tr[data-entry]:hover {
+  background: #f5f2e9;
+}
+.books-preview [aria-pressed="true"] {
+  background: #193c36;
+  color: white;
+}
+.books-preview
+  :is(#book-filter, #book-analysis, #access-form, #period, #rule-form) {
+  margin-block: 1rem;
+}
+.books-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 1rem;
+}
+.books-preview #book-switch {
+  padding: 0.75rem;
+  color: inherit;
+}
+.books-preview #navigation {
+  overflow-y: auto;
+  min-height: 0;
+}
+.books-preview .sidebar {
+  overflow-y: auto;
+}
+.books-preview [hidden] {
+  display: none !important;
+}
+.books-preview #book-results small {
+  max-width: 32rem;
+  white-space: normal;
+}
+.books-preview #book-review {
+  scroll-margin-top: 1rem;
+}
+.books-preview #book-menu {
+  display: none;
+}
+.books-preview #book-filter {
+  grid-template-columns: minmax(0, 1fr);
+}
+.books-preview .extra-filters[open] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+.books-preview .extra-filters summary {
+  grid-column: 1/-1;
+  padding: 0.35rem 0;
+  color: var(--copper);
+}
+@media (max-width: 700px) {
+  .books-preview .sidebar {
+    position: relative;
+  }
+  .books-preview #book-menu {
+    display: block;
+    position: absolute;
+    top: 0.95rem;
+    right: 1rem;
+    color: white;
+  }
+  .books-preview #book-menu[aria-expanded="false"] ~ * {
+    display: none;
+  }
+  .books-preview #book-filter {
+    gap: 0.5rem;
+  }
+  .books-preview #book-results table {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .books-preview #book-results thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .books-preview #book-results tbody {
+    display: block;
+  }
+  .books-preview #book-results tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.25rem 0.45rem;
+    border-top: 1px solid var(--line);
+    padding: 0.9rem 0;
+  }
+  .books-preview #book-results td {
+    border: none;
+    padding: 0.1rem 0;
+    white-space: normal;
+  }
+  .books-preview #book-results td:first-child {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 0.8rem;
+  }
+  .books-preview #book-results td:nth-child(2) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .books-preview #book-results td:nth-child(3) {
+    grid-column: 1/3;
+    grid-row: 2;
+    color: var(--muted);
+    text-transform: capitalize;
+  }
+  .books-preview #book-results td:nth-child(4) {
+    grid-column: 1/-1;
+    grid-row: 3;
+    overflow-wrap: anywhere;
+  }
+  .books-preview #book-results td:nth-child(5) {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+    color: var(--copper);
+  }
+  .books-preview #book-results td:nth-child(6) {
+    grid-column: 3;
+    grid-row: 1;
+    font-weight: bold;
+    font-size: 1rem;
+  }
+  .books-preview #book-results td:nth-child(7) {
+    grid-column: 1/-1;
+  }
+  .books-preview #book-results td:nth-child(7)::before {
+    content: "Running balance  ";
+  }
+}
