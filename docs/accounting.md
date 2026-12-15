@@ -1,18 +1,38 @@
 # Accounting workspace
 
-`accounting.html` is a separate private workspace alongside `business.html`. It uses the same Google login and **Handyman Business** approval, shares the existing business customer directory, and is linked from both the handyman portal and The Desk. Customer/helper logins, bank feeds, subscriptions, payroll, inventory, tax filing, automatic depreciation, and payment execution are not included. All money movements are records of activity; no bank transfer, charge, email, or customer message is sent.
+`accounting.html` is a separate private workspace alongside `business.html`. It uses the same Google login and **Handyman Business** approval, shares the existing business customer directory, and is linked from both the handyman portal and The Desk. Customer/helper logins, bank feeds, subscriptions, payroll, inventory, tax filing, automatic depreciation, and payment execution are not included. Recording money movements does not move funds. The separate Gmail integration can send invoices and statements.
+
+## Books preview
+
+Open `accounting.html?books=1` or follow the preview link in Accounting settings. The existing workspace stays available at `accounting.html`. Both use the same live ledger. Test with a dedicated business before recording real transactions.
+
+- In **Transactions**, select a journal number, choose Edit, explain the correction and review the proposed entries. Confirmation posts the reversal and replacement together. An invoice or bill receives a new number. Ordinary payments carry over on their original dates. Send a corrected invoice manually if needed. Resolve credits, applied deposits, overpayments, reconciliations and period locks before making dependent edits. Use the portal for portal records.
+- In **Banking**, review suggested matches before categorizing imported rows. Category rules suggest a category without posting. CSV mappings and reconciliation drafts stay in the current browser under the signed-in user, business and bank. Clearing site data removes these preferences. The server requires zero difference to reconcile.
+- Use **Reports** for comparisons and source journals. Cash flows groups net movement across cash and bank assets by transaction type. Check unassigned amounts when a historical entry lacks contact details. A report drill-down can include entries from both comparison windows.
+- **Month-end** checks trial balance, balance sheet, receivables, payables and deposits. Resolve differences and explain remaining warnings. Close records the actor, checks, exceptions and date. Reopen with a reason and repeat the review. The close applies to both workspaces and the connected portal.
+- **Access** supports one invited guest per business. Select a preset, adjust permissions, save and share the invitation link. The guest signs in with a verified Google email within seven days. The owner can replace or revoke the guest. Access covers the books and limited customer fields. Business portal, AI, Gmail configuration and access management remain separate. Export permission controls built-in export and printing. A user who can read records can still copy visible data.
 
 ## Deployment and activation
 
-The development environment has no authorized Firebase deployment account. The change must remain unpublished until its backend and rules are deployed. From an authenticated checkout of this branch, using Node 22:
+Deploy the mail trigger first so invoice replacements skip automatic issuance. Use an authenticated Cloud Shell checkout of the reviewed commit. Run from the repository root.
 
 ```sh
-cd functions
-npm ci
-npx firebase deploy --project savemhq --only "firestore:rules,functions:accountingCommand,functions:businessCommand"
+(
+  set -e
+  node scripts/configure-business-deploy-env.cjs functions
+  cd functions
+  npx --yes --package node@22 -- npm ci
+  export FUNCTIONS_DISCOVERY_TIMEOUT=120
+  npx --yes --package node@22 -- node node_modules/firebase-tools/lib/bin/firebase.js deploy \
+    --project savemhq --only functions:businessMailAccountingInvoice
+  npx --yes --package node@22 -- node node_modules/firebase-tools/lib/bin/firebase.js deploy \
+    --project savemhq --only firestore:rules,functions:businessMailCommand,functions:accountingCommand,functions:businessCommand
+)
 ```
 
-Only these two callable Functions and the Firestore rules change. Existing Desk sync Functions, Storage rules, credentials, and bucket CORS need no changes. Do not deploy all unrelated Functions. After backend deployment, merge the PR; the existing Pages workflow publishes the frontend. Authenticated production saving and sign-in still require an owner-session pilot; automated browser tests replace Firebase transport.
+Verify both deployments before merging for GitHub Pages. Check sign-in, editing and guest revocation with a pilot business. No historical migration is required. To leave the preview, remove the query parameter. Reverting the UI does not undo ledger entries or revoke existing invitations.
+
+Run `BOOKS_PREVIEW=1 node functions/test/accounting-browser.cjs` for the preview in addition to the existing test suites below.
 
 The function update is dormant for businesses without active accounting settings. Approval remains required even for the administrator. Before enabling real books:
 
@@ -53,7 +73,7 @@ The separate administrator-only Project Billing workspace is intentionally untou
 
 ## Ledger, reports and access
 
-Records are owner-scoped under `accountingBooks/{ownerUid}`: settings, accounts, vendors, documents, settlements, deposits, vendor credits, journals, transaction records, bank review/match records, reconciliation history and activity. Request receipts are server-only. Firestore permits approved owners to read their own books, denies all direct client writes, and denies other users, pending/revoked users, and Desk-only users. Revocation clears rendered forms, documents, and records. No accounting data enters AI/briefing or shared team contexts.
+Records are owner-scoped under `accountingBooks/{ownerUid}`: settings, accounts, vendors, documents, settlements, deposits, vendor credits, journals, transaction records, bank review/match records, reconciliation history and activity. Request receipts are server-only. Firestore permits approved owners and their active verified guest to read allowed bookkeeping collections. Direct writes and access to request receipts are denied. Revocation clears rendered forms, documents, and records. No accounting data enters AI/briefing or shared team contexts.
 
 All money uses integer cents. Every journal has equal nonzero debits/credits. Accounts and contacts are validated within the same owner. Posted journals and financial settlement history cannot be overwritten. Reversals, credits and document source links retain the audit trail. Request IDs fingerprint commands and make retries idempotent; edited drafts/settings reject stale versions. The starter account definitions and financial model are shared verbatim between browser and server.
 
@@ -92,15 +112,7 @@ From a customer, New invoice offers a standalone invoice prefilled for that cust
 
 Print statement / Save PDF creates a customer-facing **current open-item statement** dated when generated, with outstanding invoices, payments/credits, aging and separately listed unapplied funds. The net balance deducts available funds without claiming that they are already applied. It includes no private notes or portal-only contact metadata. The statement is independent of history filters and excludes settled/void invoices. Reviewed opening invoice amounts are labeled as such; it is not a backdated statement or a complete reconstruction of pre-cutoff history. Negative net balances are labeled as credit balances. Email delivery and scheduling are not part of this release.
 
-### Center release deployment
-
-The frontend is backward-compatible with the existing accounting backend and requires no new Firestore rules, indexes or migrations. This release also adds contact/deposit references to **new deposit-refund journal lines**, without changing their amounts or posting behavior. Deploy that metadata improvement from this branch before publishing so future refunds have dated customer history:
-
-```sh
-cd functions
-npm ci
-npx firebase deploy --project savemhq --only functions:accountingCommand
-```
+### Earlier refund records
 
 Old refund journals did not retain enough information to recover individual customer refund dates. Their residual amounts are shown explicitly as undated earlier-refund totals, not assigned guessed dates or rewritten. Date-filtered histories exclude these undated rows with an explanation. The current balance and statement remain correct on both backend versions. No messages are sent and no historical data is modified.
 

@@ -296,9 +296,15 @@ test("deposits remain liabilities, apply once, and retain receipt-date cash repo
     reason: "Unused advance",
   });
   assert.equal(f.read("deposits", "deposit").remainingCents, 0);
-  const returned = f.rows("journals").find(j => j.kind === "deposit-refund");
-  assert.ok(returned.lines.some(l =>
-    l.accountId === "deposits" && l.contactId === "customer" && l.documentId === "deposit"));
+  const returned = f.rows("journals").find((j) => j.kind === "deposit-refund");
+  assert.ok(
+    returned.lines.some(
+      (l) =>
+        l.accountId === "deposits" &&
+        l.contactId === "customer" &&
+        l.documentId === "deposit",
+    ),
+  );
   balanced(f);
 });
 test("bank fees, owner activity, loans, sales tax and transfers classify correctly", async () => {
@@ -461,7 +467,11 @@ test("period close, account archival and request revision safeguards", async () 
     }),
     /already used/,
   );
-  await f.send("closePeriod", { date: "2027-01-31", confirm: true });
+  await f.send("closePeriod", {
+    date: "2027-01-31",
+    confirm: true,
+    reason: "Waiting for the first statement",
+  });
   await assert.rejects(f.send("bankTransaction", request.payload), /closed/);
   await f.send("reopenPeriod", { date: "", reason: "Review needed" });
   await assert.rejects(
@@ -774,7 +784,11 @@ test("cash-date closure prevents retroactively recognizing a deposit in a closed
     },
     { id: "dep" },
   );
-  await f.send("closePeriod", { date: "2027-01-31", confirm: true });
+  await f.send("closePeriod", {
+    date: "2027-01-31",
+    confirm: true,
+    reason: "Deposit awaiting reconciliation",
+  });
   await f.send(
     "issueDocument",
     invoice({ date: "2027-02-01", dueDate: "2027-03-01" }),
@@ -1136,4 +1150,241 @@ test("mistaken standalone payments can be reversed without deleting history or c
     10000,
   );
   balanced(f);
+});
+test("reviewed corrections retain partial payments, audit links and idempotent retries", async () => {
+  const f = fixture();
+  await setup(f);
+  await f.send("issueDocument", invoice(), { id: "original" });
+  await f.send("payDocument", {
+    documentId: "original",
+    amountCents: 5000,
+    date: "2027-01-10",
+    bankAccountId: "checking",
+  });
+  const d = f.read("documents", "original");
+  const payload = {
+    version: d.version,
+    reason: "Change charge",
+    replacement: invoice({
+      lines: [{ accountId: "services", amountCents: 12000 }],
+    }),
+  };
+  const params = { id: d.journalId, requestId: "fix" };
+  const preview = await f.send("correct", payload, {
+    ...params,
+    preview: true,
+  });
+  assert.equal(f.rows("journals").length, 2);
+  assert.equal(preview.entries.length, 4);
+  await assert.rejects(
+    f.send(
+      "correct",
+      { ...payload, reason: "changed" },
+      { ...params, review: preview.review },
+    ),
+    /Review/,
+  );
+  const post = () =>
+    f.send("correct", payload, { ...params, review: preview.review });
+  assert.deepEqual(...(await Promise.all([post(), post()])));
+  assert.equal(f.read("documents", "original").status, "void");
+  assert.equal(f.rows("documents").find((v) => v.replaces).balanceCents, 7000);
+  assert.equal(pnl(f, "cash").incomeCents, 5000);
+  assert.equal(pnl(f, "accrual").incomeCents, 12000);
+  assert.equal(f.read("activity", "fix").journalIds.length, 4);
+  assert.equal(
+    M.aging(f.rows("documents"), f.rows("settlements"), "2027-02-01").rows
+      .length,
+    1,
+  );
+  balanced(f);
+});
+test("overpayments, reconciled items and stale previews roll back", async () => {
+  const f = fixture();
+  await setup(f);
+  await f.send("issueDocument", bill(), { id: "b" });
+  await f.send("payDocument", {
+    documentId: "b",
+    date: "2027-01-11",
+    bankAccountId: "checking",
+    amountCents: 4500,
+  });
+  const d = f.read("documents", "b"),
+    args = { id: d.journalId, requestId: "fix", preview: true },
+    p = { reason: "Correction", version: d.version, replacement: bill() };
+  await assert.rejects(
+    f.send(
+      "correct",
+      {
+        ...p,
+        replacement: bill({
+          lines: [{ accountId: "materials", amountCents: 10 }],
+        }),
+      },
+      args,
+    ),
+    /below payments/,
+  );
+  await assert.rejects(f.send("void", p, args), /linked payments/);
+  const { review } = await f.send("correct", p, args);
+  await f.send("reconcile", {
+    bankAccountId: "checking",
+    date: "2027-01-31",
+    endingBalanceCents: -4500,
+    journalIds: f.rows("settlements").map((s) => s.journalId),
+  });
+  await assert.rejects(
+    f.send("correct", p, { ...args, preview: false, review }),
+    /reconciliation/,
+  );
+  assert.equal(f.rows("journals").length, 2);
+  assert.equal(f.read("documents", "b").balanceCents, 1500);
+});
+test("guest invitation, custom rights, verified email and revocation", async () => {
+  const f = fixture();
+  await setup(f);
+  const email = "guest@example.org",
+    token = { email, email_verified: true };
+  const service = createService(f.db, () => "2027-03-16T00:00:00Z");
+  const grant = { email, active: true, version: 0, rights: ["view", "create"] };
+  await f.send("invite", grant);
+  const asGuest = (action, payload = {}, identity = token) =>
+    service(
+      "guest",
+      { action, payload, ownerId: "owner", requestId: "test" + action },
+      identity,
+    );
+  await assert.rejects(asGuest("acceptInvite", {}, { email }), /verified/);
+  await asGuest("acceptInvite");
+  await asGuest("issueDocument", invoice());
+  assert.equal(f.rows("documents").length, 1);
+  assert.equal(f.rows("documents")[0].skipAutoEmail, true);
+  await assert.rejects(
+    service(
+      "guest",
+      {
+        ownerId: "owner",
+        action: "saveCustomer",
+        requestId: "customer",
+        payload: { name: "Changed" },
+      },
+      token,
+    ),
+    /permission/,
+  );
+  await assert.rejects(asGuest("journal"), /permission/);
+  await assert.rejects(asGuest("invite", grant), /permission/);
+  assert.equal((await asGuest("contacts")).clients[0].notes, undefined);
+  await f.send("invite", { ...grant, version: 2, active: false });
+  await assert.rejects(asGuest("issueDocument", invoice()), /inactive/);
+});
+test("month end requires documented exceptions, blocks control differences, rejects account cycles", async () => {
+  const f = fixture();
+  await setup(f);
+  const date = "2027-01-31";
+  await f.send(
+    "saveAccount",
+    { type: "expense", name: "Tile", code: "5201", parentId: "materials" },
+    { id: "tile" },
+  );
+  await assert.rejects(
+    f.send(
+      "saveAccount",
+      { ...f.read("accounts", "materials"), parentId: "tile" },
+      { id: "materials" },
+    ),
+    /ancestor/,
+  );
+  await f.send("importStatement", {
+    bankAccountId: "checking",
+    rows: [{ date, description: "Shop", amountCents: -500 }],
+  });
+  const r = await f.send("reviewPeriod", { date });
+  assert.equal(r.warnings.length, 1);
+  await assert.rejects(
+    f.send("closePeriod", { date, confirm: true }),
+    /Document/,
+  );
+  await f.send("closePeriod", {
+    date,
+    confirm: true,
+    reason: "Waiting on receipt",
+    review: r.revision,
+  });
+  assert.equal(f.rows("closes")[0].actor, "owner");
+  await f.send("reopenPeriod", { reason: "Resolve bank" });
+  await f.send("issueDocument", invoice(), { id: "inv" });
+  f.db.seed("accountingBooks/owner/documents/inv", {
+    ...f.read("documents", "inv"),
+    totalCents: 10,
+  });
+  await assert.rejects(
+    f.send("closePeriod", { date, confirm: true, reason: "Pending" }),
+    /balance differences/,
+  );
+});
+test("replacement bank lines, transfers, deposits and manual journals keep books balanced", async () => {
+  const f = fixture();
+  await setup(f);
+  const date = "2027-01-10";
+  for (const [action, payload] of [
+    [
+      "bankTransaction",
+      {
+        date,
+        bankAccountId: "checking",
+        description: "Tools",
+        amountCents: -500,
+        splits: [{ accountId: "materials", amountCents: 500 }],
+      },
+    ],
+    [
+      "transfer",
+      {
+        date,
+        fromAccountId: "checking",
+        toAccountId: "card",
+        amountCents: 200,
+      },
+    ],
+    [
+      "deposit",
+      {
+        date,
+        contactId: "customer",
+        bankAccountId: "checking",
+        amountCents: 400,
+      },
+    ],
+    [
+      "journal",
+      {
+        date,
+        reason: "Adjustment",
+        lines: [
+          { accountId: "materials", debitCents: 300, creditCents: 0 },
+          { accountId: "capital", creditCents: 300, debitCents: 0 },
+        ],
+      },
+    ],
+  ]) {
+    await f.send(action, payload);
+    const id = f.rows("journals").at(-1).id,
+      requestId = "change" + action;
+    const p = {
+      reason: "Date update",
+      replacement: { ...payload, date: "2027-01-12" },
+    };
+    const { review } = await f.send("correct", p, {
+      preview: true,
+      id,
+      requestId,
+    });
+    await f.send("correct", p, { review, id, requestId });
+    assert.ok(f.read("journalStatus", id).reversedBy);
+    assert.equal(f.rows("journals").at(-1).date, "2027-01-12");
+    balanced(f);
+  }
+  const r = await f.send("reviewPeriod", { date: "2027-01-31" });
+  assert.ok(Object.values(r.checks).every((n) => n === 0));
 });

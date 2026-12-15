@@ -258,3 +258,71 @@ test("retained vendor credits persist and apply atomically with real Firestore s
     ),
   );
 });
+test("verified guest reads only the selected books and loses access on revocation", async () => {
+  const token = { email: "guest@example.test", email_verified: true };
+  const guest = env.authenticatedContext("guest", token).firestore();
+  const grant = {
+    email: token.email,
+    rights: ["view"],
+    active: true,
+    version: 0,
+  };
+  const books = collection(guest, "accountingBooks/owner/accounts");
+  await send("invite", grant);
+  await assertFails(getDocs(books));
+  await service(
+    "guest",
+    { action: "acceptInvite", ownerId: "owner", requestId: "accept" },
+    token,
+  );
+  await assertSucceeds(getDocs(books));
+  await assertFails(getDocs(collection(guest, "businesses/owner/clients")));
+  await assertFails(setDoc(doc(books, "checking"), { name: "changed" }));
+  await send("invite", { ...grant, version: 2, active: false });
+  await assertFails(getDocs(books));
+});
+test("concurrent reviewed edits to a paid invoice leave one active replacement", async () => {
+  const p = {
+    kind: "invoice",
+    contactId: "customer",
+    date: "2027-01-04",
+    dueDate: "2027-01-30",
+    lines: [{ accountId: "services", amountCents: 10000 }],
+  };
+  await send("issueDocument", p, { id: "first" });
+  await send("payDocument", {
+    documentId: "first",
+    date: "2027-01-05",
+    bankAccountId: "checking",
+    amountCents: 3000,
+  });
+  const d = (
+    await db.doc("accountingBooks/owner/documents/first").get()
+  ).data();
+  const payload = {
+    reason: "Fix service",
+    version: d.version,
+    replacement: { ...p, title: "Corrected" },
+  };
+  const attempts = await Promise.all(
+    ["fixA", "fixB"].map(async (requestId) => {
+      const params = { requestId, id: d.journalId };
+      const { review } = await send("correct", payload, {
+        ...params,
+        preview: true,
+      });
+      return () => send("correct", payload, { ...params, review });
+    }),
+  );
+  const results = await Promise.allSettled(attempts.map((fn) => fn()));
+  assert.equal(
+    results.filter((r) => r.status === "fulfilled").length,
+    1,
+    results.map((r) => r.reason?.message).join(","),
+  );
+  const docs = (
+    await db.collection("accountingBooks/owner/documents").get()
+  ).docs.map((d) => d.data());
+  assert.equal(docs.length, 2);
+  assert.equal(docs.find((d) => d.status === "issued").balanceCents, 7000);
+});

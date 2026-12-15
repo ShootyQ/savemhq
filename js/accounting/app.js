@@ -1,4 +1,4 @@
-import * as API from "./api.js?v=books-1";
+import * as API from "./api.js?v=books-2";
 import {
   onAuthStateChanged,
   GoogleAuthProvider,
@@ -64,8 +64,14 @@ const collections = [
   "reconciliations",
   "activity",
 ];
+const lookups = new WeakMap();
 const all = (t) => state.data[t] || [],
-  find = (t, id) => all(t).find((r) => r.id === id),
+  find = (t, id) => {
+    const rows = all(t);
+    if (!lookups.has(rows))
+      lookups.set(rows, new Map(rows.map((r) => [r.id, r])));
+    return lookups.get(rows).get(id);
+  },
   money = M.money;
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -114,11 +120,69 @@ function table(headers, rows) {
 function metric(items) {
   return `<div class="metrics">${items.map(([label, value]) => `<div><span class="help">${e(label)}</span><strong>${e(value)}</strong></div>`).join("")}</div>`;
 }
-const books = new URLSearchParams(location.search).get("room")==="1"
-  ? (await import("./workspace.js")).createBooks({
-      state, M, all, e, today, btn, head, activityList, documentRow, setView, renderReports, note
-    })
-  : null;
+const params = new URLSearchParams(location.search);
+const preview =
+  params.get("books") === "1" || params.has("book")
+    ? (await import("./books-preview.js")).createPreview({
+        state,
+        API,
+        $,
+        e,
+        all,
+        find,
+        M,
+        money,
+        head,
+        table,
+        btn,
+        input,
+        select,
+        check,
+        accountName,
+        accountOptions,
+        today,
+        edit,
+        documentLine,
+        journalLine,
+        splitRow,
+        dollars,
+        refreshFormMath,
+        note,
+        load,
+        render,
+        setView,
+        previewDocument,
+      })
+    : null;
+if (preview) {
+  views.splice(1, 0, "Transactions");
+  views.push("Month-end", "Access");
+  collections.push("members", "bankRules", "closes");
+  document.body.classList.add("books-preview");
+}
+function route() {
+  const p = new URLSearchParams();
+  for (const k of ["room", "books", "book"])
+    if (params.has(k)) p.set(k, params.get(k));
+  return p;
+}
+const books =
+  new URLSearchParams(location.search).get("room") === "1"
+    ? (await import("./workspace.js")).createBooks({
+        state,
+        M,
+        all,
+        e,
+        today,
+        btn,
+        head,
+        activityList,
+        documentRow,
+        setView,
+        renderReports,
+        note,
+      })
+    : null;
 
 async function load() {
   const g = state.generation;
@@ -149,6 +213,8 @@ async function load() {
 }
 function render() {
   if (!state.allowed) return;
+  if (API.guest?.() && ["Settings", "Email", "Access"].includes(state.view))
+    state.view = "Overview";
   $("#page-title").textContent = state.view;
   $("#navigation").innerHTML = views
     .map(
@@ -160,13 +226,18 @@ function render() {
   if (state.view === "Email") {
     $("#content").innerHTML =
       '<section class="panel">Loading Gmail settings…</section>';
-    const mailGeneration=state.generation;
+    const mailGeneration = state.generation;
     const show = () => {
-      if(state.allowed && mailGeneration===state.generation && state.view==='Email') window.BusinessMail?.settings($("#content"),all("clients"));
+      if (
+        state.allowed &&
+        mailGeneration === state.generation &&
+        state.view === "Email"
+      )
+        window.BusinessMail?.settings($("#content"), all("clients"));
     };
     if (window.BusinessMail) show();
     else
-      import("../mail/client.js?v=mail-1")
+      import("../mail/client.js?v=books-2")
         .then(show)
         .catch((error) => note(error.message, true));
     return;
@@ -198,6 +269,12 @@ function render() {
   if (state.view === "Chart of accounts") renderAccounts();
   if (state.view === "Reports") renderReports();
   if (state.view === "Settings") renderSettings();
+  preview?.view();
+  if (!preview && state.view === "Settings")
+    $("#content").insertAdjacentHTML(
+      "afterbegin",
+      '<p><a href="accounting.html?books=1">Open the new Books preview</a></p>',
+    );
 }
 function renderOverview() {
   if (books) return books.overview();
@@ -244,6 +321,9 @@ function renderOverview() {
 }
 function documentActions(d) {
   return (
+    (preview && d.journalId
+      ? btn("Details / edit", `data-entry="${e(d.journalId)}"`)
+      : "") +
     btn("View", `data-document="${d.id}"`) +
     (d.kind === "invoice" && d.status !== "void"
       ? btn(
@@ -326,7 +406,8 @@ function centerAccount(role = centerRole(), id = state.contactId) {
   return window.AccountingCenters.account(state.data, role, id, today());
 }
 function centerUrl(role, id) {
-  return `accounting.html?view=${role === "vendor" ? "Vendors" : "Customers"}&record=${encodeURIComponent(id)}`;
+  const query = route().toString();
+  return `accounting.html?${query ? query + "&" : ""}view=${role === "vendor" ? "Vendors" : "Customers"}&record=${encodeURIComponent(id)}`;
 }
 function setView(view, id = "", push = true) {
   books?.clearFilters();
@@ -340,7 +421,7 @@ function setView(view, id = "", push = true) {
   state.centerFilters = {};
   if (push) {
     const url = new URL(location.href);
-    url.search = url.searchParams.get("room") === "1" ? "?room=1" : "";
+    url.search = route().toString();
     url.searchParams.set("view", state.view);
     if (id) url.searchParams.set("record", id);
     history.pushState(null, "", url);
@@ -359,7 +440,7 @@ window.addEventListener("popstate", () => {
     (state.form?.dirty && !confirm("Discard unsaved form changes?"))
   ) {
     const url = new URL(location.href);
-    url.search = url.searchParams.get("room") === "1" ? "?room=1" : "";
+    url.search = route().toString();
     url.searchParams.set("view", state.view);
     if (state.contactId) url.searchParams.set("record", state.contactId);
     history.pushState(null, "", url);
@@ -504,6 +585,8 @@ function centerRowActions(r) {
   if (r.type === "invoice" || r.type === "bill") {
     return documentActions(d);
   }
+  if (preview && r.journalId && r.type !== "application")
+    return btn("Details / edit", `data-entry="${e(r.journalId)}"`);
   if (r.type === "payment" || r.type === "application")
     return r.status !== "corrected"
       ? btn("Correct payment", `data-void-settlement="${e(r.settlementId)}"`)
@@ -605,9 +688,9 @@ function renderAccounts() {
   $("#content").innerHTML =
     `<section class="panel">${head("Chart of accounts", btn("New account", 'data-new="account"', true))}<p class="help">Account types stay fixed once created. Control accounts support invoices, bills, deposits, and opening balances. Archive unused zero-balance accounts instead of deleting history.</p>${table(
       ["Code", "Account", "Type", "Balance", ""],
-      rows.map(
+      (preview ? preview.hierarchy(rows) : rows).map(
         (a) =>
-          `<tr><td class="account-code">${e(a.code)}</td><td>${e(a.name)}${a.bank ? "<small>Bank / cash / card register</small>" : ""}${a.control ? "<small>System control account</small>" : ""}</td><td>${e(a.type)}${a.archived ? " · Archived" : ""}</td><td class="num">${money(a.balanceCents)}</td><td>${btn("Edit", `data-account="${a.id}"`)}</td></tr>`,
+          `<tr><td class="account-code">${a.indent || ""}${e(a.code)}</td><td>${e(a.name)}${a.bank ? "<small>Bank / cash / card register</small>" : ""}${a.control ? "<small>System control account</small>" : ""}</td><td>${e(a.type)}${a.archived ? " · Archived" : ""}</td><td class="num">${money(a.balanceCents)}</td><td>${preview ? btn("Register", `data-ledger-account="${a.id}"`) : ""}${btn("Edit", `data-account="${a.id}"`)}</td></tr>`,
       ),
     )}</section>`;
   books?.accountSearch();
@@ -632,15 +715,24 @@ function renderBanking() {
     closed = all("reconciliations")
       .filter((r) => r.bankAccountId === a.id && r.status === "closed")
       .sort((a, b) => b.date.localeCompare(a.date));
+  let running = 0;
+  for (const j of register) j.running = running += j.amountCents;
   $("#content").innerHTML =
     `<section class="panel"><div class="section-head">${select("bankFilter", "Account", a.id, bankOptions())}<div class="actions">${btn("Import statement", 'data-new="import"', true)}${btn("Record transaction", 'data-new="bank"')}${btn("Transfer / pay card", 'data-new="transfer"')}${btn("Reconcile", 'data-new="reconcile"')}</div></div><div class="balance-box">Register balance: <strong>${money(bal)}</strong>${a.type === "liability" ? " · Negative register balance means an amount owed." : ""}<br><small>Latest reconciled statement: ${closed[0] ? e(closed[0].date) + " · " + money(closed[0].endingBalanceCents) : "None"}</small></div>${table(
-      ["Date", "Description", "In / out", "Status", ""],
+      [
+        "Date",
+        "Description",
+        "In / out",
+        "Status",
+        ...(preview ? ["Balance"] : []),
+        "",
+      ],
       register
         .slice()
         .reverse()
         .map((j) => {
           const status = find("journalStatus", j.id);
-          return `<tr><td>${e(j.date)}</td><td><strong>${e(j.description)}</strong><small>Journal ${j.number} · ${e(j.kind)}</small></td><td class="num">${money(j.amountCents)}</td><td>${status?.reconciliations?.[a.id] ? "Reconciled" : status?.reversedBy ? "Corrected" : "Unreconciled"}</td><td>${!status?.reversedBy && ["bank-transaction", "transfer", "manual-journal"].includes(j.kind) && j.source !== "portal" ? btn("Correct / reverse", `data-reverse="${j.id}"`) : ""}</td></tr>`;
+          return `<tr><td>${e(j.date)}</td><td><strong>${e(j.description)}</strong><small>Journal ${j.number} · ${e(j.kind)}</small></td><td class="num">${money(j.amountCents)}</td><td>${status?.reconciliations?.[a.id] ? "Reconciled" : status?.reversedBy ? "Corrected" : "Unreconciled"}</td>${preview ? `<td>${money(j.running)}</td>` : ""}<td>${preview ? btn("Details / edit", `data-entry="${j.id}"`) : !status?.reversedBy && ["bank-transaction", "transfer", "manual-journal"].includes(j.kind) && j.source !== "portal" ? btn("Correct / reverse", `data-reverse="${j.id}"`) : ""}</td></tr>`;
         }),
     )}</section><section class="panel">${head("Statement rows to review")}<p class="help">Matching an existing transaction does not post a second income or expense.</p>${table(
       ["Date", "Description", "Amount", ""],
@@ -667,6 +759,7 @@ function renderBanking() {
         ),
     )}</section>`;
   books?.bankTools();
+  preview?.bankTools();
 }
 const actionLabels = {
   initialize: "Books set up",
@@ -793,7 +886,14 @@ function renderReports() {
         ["Income", money(pnl.incomeCents)],
         ["Expenses", money(pnl.expenseCents)],
         ["Profit · " + state.basis, money(pnl.profitCents)],
-        books ? ["Net margin",pnl.incomeCents>0 ? (100*pnl.profitCents/pnl.incomeCents).toFixed(1)+"%" : "—"] : ["Bank balance ≠ profit", "See Banking"],
+        books
+          ? [
+              "Net margin",
+              pnl.incomeCents > 0
+                ? ((100 * pnl.profitCents) / pnl.incomeCents).toFixed(1) + "%"
+                : "—",
+            ]
+          : ["Bank balance ≠ profit", "See Banking"],
       ],
     )}<section class="panel" data-book-report="0">${head("Profit and loss · " + state.basis)}${table(
       ["Account", "Amount"],
@@ -801,9 +901,9 @@ function renderReports() {
         .filter((a) => a.amountCents)
         .map(
           (a) =>
-            `<tr><td>${e(a.name)} <small>${e(a.type)}</small></td><td class="num">${money(a.amountCents)}</td></tr>`,
+            `<tr><td>${preview ? btn(a.name, `data-pnl-account="${a.id}"`) : e(a.name)} <small>${e(a.type)}</small></td><td class="num">${money(a.amountCents)}</td></tr>`,
         ),
-    )}</section><div class="${books?"book-statements":"accounting-grid"}"><section class="panel" data-book-report="1">${head("Balance sheet · accrual")}<p class="help">As of ${e(state.to)}. Includes current retained profit.</p>${table(
+    )}</section><div class="${books ? "book-statements" : "accounting-grid"}"><section class="panel" data-book-report="1">${head("Balance sheet · accrual")}<p class="help">As of ${e(state.to)}. Includes current retained profit.</p>${table(
       ["Category", "Balance"],
       [
         ["Assets", balanceType("asset")],
@@ -831,7 +931,7 @@ function renderReports() {
       ["Code / account", "Debit", "Credit"],
       balances.map(
         (a) =>
-          `<tr><td>${e(a.code + " · " + a.name)}</td><td class="num">${a.debitBalance > 0 ? money(a.debitBalance) : ""}</td><td class="num">${a.debitBalance < 0 ? money(-a.debitBalance) : ""}</td></tr>`,
+          `<tr><td>${preview ? btn(a.code + " · " + a.name, `data-ledger-account="${a.id}"`) : e(a.code + " · " + a.name)}</td><td class="num">${a.debitBalance > 0 ? money(a.debitBalance) : ""}</td><td class="num">${a.debitBalance < 0 ? money(-a.debitBalance) : ""}</td></tr>`,
       ),
     )}<p>Balance check: ${money(balances.reduce((n, a) => n + a.debitBalance, 0))}</p></section>${[
       ["Receivables aging", ar],
@@ -839,11 +939,11 @@ function renderReports() {
     ]
       .map(
         ([title, r], i) =>
-          `<section class="panel" data-book-report="${4+i}">${head(title)}${table(
+          `<section class="panel" data-book-report="${4 + i}">${head(title)}${table(
             ["Document", "Contact", "Due", "Days overdue", "Unpaid"],
             r.rows.map(
               (d) =>
-                `<tr><td>${e(d.number)}</td><td>${e(d.contactName)}</td><td>${e(d.dueDate)}</td><td>${d.daysOverdue}</td><td>${money(d.openCents)}</td></tr>`,
+                `<tr><td>${preview && d.journalId ? btn(d.number, `data-entry="${e(d.journalId)}"`) : e(d.number)}</td><td>${e(d.contactName)}</td><td>${e(d.dueDate)}</td><td>${d.daysOverdue}</td><td>${money(d.openCents)}</td></tr>`,
             ),
           )}<p>${["Current", "1–30", "31–60", "61–90", "91+"].map((label, i) => label + ": " + money(r.buckets[i])).join(" · ")}</p></section>`,
       )
@@ -857,11 +957,12 @@ function renderReports() {
         .flatMap((j) =>
           j.lines.map(
             (l) =>
-              `<tr><td>${e(j.date)}</td><td>${j.number}</td><td>${e(j.description)}</td><td>${e(accountName(l.accountId))}</td><td>${l.debitCents ? money(l.debitCents) : ""}</td><td>${l.creditCents ? money(l.creditCents) : ""}</td></tr>`,
+              `<tr><td>${e(j.date)}</td><td>${preview ? btn("#" + j.number, `data-entry="${j.id}"`) : j.number}</td><td>${e(j.description)}</td><td>${e(accountName(l.accountId))}</td><td>${l.debitCents ? money(l.debitCents) : ""}</td><td>${l.creditCents ? money(l.creditCents) : ""}</td></tr>`,
           ),
         ),
     )}</section>`;
   books?.reportTools(ar, ap, pnl);
+  preview?.reports();
 }
 function renderSettings() {
   const c = state.settings;
@@ -995,6 +1096,7 @@ function openingDepositRow() {
 }
 function edit(type, value = {}) {
   if (!state.allowed || state.busy) return;
+  if (preview && type === "closePeriod") return setView("Month-end");
   state.form = {
     type,
     original: value,
@@ -1062,6 +1164,12 @@ function edit(type, value = {}) {
         M.TYPES.map((t) => [t, t]),
         value.id ? "disabled" : "",
       ) +
+      (preview
+        ? select("parentId", "Parent account", value.parentId || "", [
+            ["", "Top level"],
+            ...accountOptions((a) => !a.control && a.id !== value.id),
+          ])
+        : "") +
       check("bank", "Bank / cash / credit-card register", value.bank) +
       check("archived", "Archive this account", value.archived) +
       '<p class="help wide">Use an asset account for banks/cash and a liability account for credit cards. Account types cannot change after creation.</p>';
@@ -1079,7 +1187,9 @@ function edit(type, value = {}) {
       input("email", "Email", value.email || "", "email") +
       input("phone", "Phone", value.phone || "", "tel") +
       area("address", "Address", value.address || "") +
-      area("notes", "Private notes", value.notes || "") +
+      (API.guest?.() && type === "customer"
+        ? ""
+        : area("notes", "Private notes", value.notes || "")) +
       (type === "vendor"
         ? select("clientId", "Also a customer", value.clientId || "", [
             ["", "No linked customer"],
@@ -1468,16 +1578,17 @@ function edit(type, value = {}) {
         ? "Import selected rows"
         : "Save";
   $("#save-record").disabled = false;
+  preview?.preferences(type, value);
   $("#editor").showModal();
   refreshFormMath();
 }
-function journalLine() {
+function journalLine(line = {}) {
   return `<tr data-journal-line><td>${select(
     "journalAccount",
     "Account",
-    "",
+    line.accountId || "",
     accountOptions((a) => !a.bank && !a.control),
-  )}</td><td>${amountInput("journalDebit", "Debit ($)")}</td><td>${amountInput("journalCredit", "Credit ($)")}</td><td>${btn("Remove", "data-remove-row")}</td></tr>`;
+  )}</td><td>${amountInput("journalDebit", "Debit ($)", line.debitCents || 0)}</td><td>${amountInput("journalCredit", "Credit ($)", line.creditCents || 0)}</td><td>${btn("Remove", "data-remove-row")}</td></tr>`;
 }
 const value = (name) => $("#editor-form").elements.namedItem(name)?.value || "";
 const checked = (name) =>
@@ -1678,6 +1789,7 @@ function renderImportMapping() {
         ["mdy", "MM/DD/YYYY"],
       ],
     )}${check("csvInvert", "Reverse signs (use if card purchases are positive)")}</div>${btn("Preview mapped rows", "data-preview-statement")}<p class="help">Use a signed Amount column, or separate Debit and Credit columns. No rows are posted to the ledger until approved.</p>`;
+  preview?.preferences("mapping");
 }
 function statementPreview() {
   const mapping = {
@@ -1736,6 +1848,7 @@ function formRequest() {
       id: v.id,
       payload: {
         code: value("code"),
+        ...(preview ? { parentId: value("parentId") } : {}),
         name: value("name"),
         type: value("type"),
         bank: checked("bank"),
@@ -1753,6 +1866,8 @@ function formRequest() {
       p.locations = v.locations || "";
       p.followUpDate = v.followUpDate || "";
     }
+    if (type === "customer" && API.guest?.())
+      return { action: "saveCustomer", id: v.id, payload: p };
     return type === "vendor"
       ? { action: "saveVendor", id: v.id, payload: p }
       : { action: "save", collection: "clients", id: v.id, payload: p };
@@ -1972,8 +2087,16 @@ $("#editor-form").addEventListener("submit", async (event) => {
     if (f.lastInput && f.lastInput !== fingerprint)
       f.requestId = crypto.randomUUID();
     f.lastInput = fingerprint;
-    const command = f.type === "customer" ? API.businessCommand : API.command;
-    const result = await command({ ...request, requestId: f.requestId });
+    const command =
+      f.type === "customer" && !API.guest?.()
+        ? API.businessCommand
+        : API.command;
+    const scroll = window.scrollY;
+    const result = f.correction
+      ? await preview.submit(f, request)
+      : await command({ ...request, requestId: f.requestId });
+    if (!result && f.correction) return;
+    if (generation === state.generation) preview?.committed(f.type);
     if (!state.allowed || generation !== state.generation) return;
     await load();
     if (!state.allowed || generation !== state.generation) return;
@@ -1986,6 +2109,7 @@ $("#editor-form").addEventListener("submit", async (event) => {
     }
     render();
     $("#editor").close();
+    if (f.correction) window.scrollTo(0, scroll);
     state.form = null;
     note(
       request.action === "importStatement"
@@ -2036,6 +2160,7 @@ document.addEventListener("click", (event) => {
   if (!button || state.busy || !state.allowed) return;
   const d = button.dataset;
   try {
+    preview?.click(d);
     books?.click(d);
     if (d.view) {
       setView(d.view);
@@ -2172,9 +2297,15 @@ document.addEventListener("input", (event) => {
   if (event.target.name === "centerSearch") {
     state.centerFilters.search = event.target.value;
     renderCenterDirectory();
+    preview?.restrict();
   }
 
-  if (event.target.closest("#editor-form")) {
+  if (event.target.closest("#editor-form") && state.form) {
+    if (state.form.correction) {
+      state.form.review = null;
+      $("#book-review").replaceChildren();
+      $("#save-record").textContent = "Review changes";
+    }
     state.form.dirty = true;
     refreshFormMath();
   }
@@ -2185,6 +2316,7 @@ document.addEventListener("change", async (event) => {
     state.centerFilters[el.name === "centerArchived" ? "archived" : "balance"] =
       el.value;
     renderCenterDirectory();
+    preview?.restrict();
   }
   if (el.name === "invoiceJob") {
     const link = $("#invoice-job-link");
@@ -2195,6 +2327,12 @@ document.addEventListener("change", async (event) => {
   if (el.name === "bankFilter") {
     state.bankId = el.value;
     renderBanking();
+    preview?.restrict();
+  }
+  if (el.name === "bankAccountId" && state.form?.type === "import") {
+    state.bankId = el.value;
+    state.importRows = [];
+    if (state.rawCSV) renderImportMapping();
   }
   if (el.name === "bankAccountId" && state.form?.type === "reconcile") {
     state.bankId = el.value;
@@ -2219,6 +2357,11 @@ document.addEventListener("change", async (event) => {
     );
   }
   if (el.closest("#editor-form") && state.form) {
+    if (state.form.correction) {
+      state.form.review = null;
+      $("#book-review").replaceChildren();
+      $("#save-record").textContent = "Review changes";
+    }
     state.form.dirty = true;
     refreshFormMath();
   }
@@ -2305,6 +2448,8 @@ function clearSession() {
   state.contactId = "";
   state.centerFilters = {};
   books?.reset();
+  preview?.reset();
+  $("#book-switch")?.remove();
   if (books) state.basis = "accrual";
   state.from = "";
   state.to = "";
@@ -2332,13 +2477,40 @@ onAuthStateChanged(API.auth, (user) => {
       "Sign in with your approved business account.";
     return;
   }
+  if (preview && API.links) {
+    const uid = user.uid;
+    API.links()
+      .then((links) => {
+        if (API.auth.currentUser?.uid !== uid || (!links.length && !API.book))
+          return;
+        const block = document.createElement("div");
+        block.id = "book-switch";
+        block.innerHTML = select("bookOwner", "Switch books", API.book || "", [
+          ["", "My books"],
+          ...links.map((l) => [l.id, l.name]),
+        ]);
+        block.onchange = (ev) =>
+          location.assign(
+            "accounting.html?books=1" +
+              (ev.target.value
+                ? "&book=" + encodeURIComponent(ev.target.value)
+                : ""),
+          );
+        if ($("#app").hidden && !API.book) $("#gate").append(block);
+        else $("#navigation").before(block);
+      })
+      .catch(() => {});
+  }
   let started = false;
   stopWatch = API.watchAccess(user.uid, async (allowed) => {
     if (!allowed) {
+      const switcher = $("#book-switch");
       clearSession();
+      if (switcher) $("#gate").append(switcher);
       started = false;
-      $("#gate-message").textContent =
-        "Handyman Business approval is required for these private books.";
+      $("#gate-message").textContent = API.guest?.()
+        ? "Use the verified email on your invitation. Ask the owner to check access or renew the link."
+        : "Handyman Business approval is required for these private books.";
       return;
     }
     if (started) return;
@@ -2350,6 +2522,7 @@ onAuthStateChanged(API.auth, (user) => {
       if (g !== state.generation || !state.allowed) return;
       $("#gate").hidden = true;
       $("#app").hidden = false;
+      if ($("#book-switch")) $("#navigation").before($("#book-switch"));
       restoreRoute();
     } catch (error) {
       clearSession();
