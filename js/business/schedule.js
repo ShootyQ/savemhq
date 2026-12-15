@@ -124,7 +124,7 @@ export async function mountSchedule(
         )
         .join("") ||
       "<p>No tasks yet. Start with Day 1 and add the work that follows.</p>"
-    }</section><section class="panel" hidden data-schedule-checklist="${e(jobId)}"></section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><div class="table-scroll"><div class="schedule-calendar">${Array.from(
+    }</section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><section class="schedule-checklist" aria-label="Job checklist" hidden data-schedule-checklist="${e(jobId)}"></section><div class="table-scroll"><div class="schedule-calendar">${Array.from(
       { length: 42 },
       (_, index) => {
         const date = M.add(first, index);

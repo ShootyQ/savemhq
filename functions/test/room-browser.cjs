@@ -16,7 +16,7 @@ export const getDoc=async()=>({exists:()=>true,data:()=>({onboardingComplete:tru
 export const runTransaction=(_,f)=>f({get:async()=>({data:()=>rows.calendarEvents[0]}),update:(ref,v)=>window.moved=v}),addDoc=(ref,t)=>window.task=t,deleteDoc=()=>{},setDoc=()=>{},serverTimestamp=()=>{},updateDoc=(ref,v)=>window.changed=v;
 const date=new Date().toLocaleDateString('sv-SE');
 const rows={
-  tasks:[{id:'t1',title:'Order tile for Johnson',status:'next',priority:'high'},{id:'check1',title:'Confirm delivery',status:'next',source:'room-job',projectId:'j1'}],
+  tasks:[{id:'t1',title:'Order tile for Johnson',status:'next',priority:'high'},{id:'check1',title:'Confirm delivery',status:'next',source:'room-job',projectId:'j1'},{id:'check2',title:'Call supplier',status:'next',source:'room-job',projectId:'j1'},{id:'check3',title:'Pick up materials',status:'next',source:'room-job',projectId:'j1'}],
   calendarEvents:[{id:'ev1',title:'School drop-off',date,time:'08:00'}],
   visits:[{id:'v1',date,start:'09:00',end:'12:00',version:2,workerIds:['owner'],jobId:'j1'},{id:'v2',date,start:'13:30',jobId:'j2'}],
   clients:[{id:'c1',name:'Johnson Residence'}],jobs:[{id:'j1',clientId:'c1',title:'Johnson bathroom remodel'},{id:'j2',title:'Miller kitchen walkthrough'}],
@@ -252,6 +252,16 @@ const mocks = {
     await page.waitForFunction(() => window.task?.title === "Order parts");
     await click("[data-schedule=j1]");
     const checklistTask = page.locator("[data-checklist-task=check1]");
+    await checklistTask.waitFor();
+    const taskTabs = page.locator(".schedule-checklist-tab");
+    assert.equal(await taskTabs.count(), 3);
+    assert.equal(
+      (await taskTabs.first().boundingBox()).y,
+      (await taskTabs.last().boundingBox()).y,
+    );
+    assert.ok(
+      (await page.locator(".schedule-checklist").boundingBox()).height < 90,
+    );
     await checklistTask.dragTo(page.locator("[data-drop-date='2099-12-02']"));
     await page
       .getByRole("heading", { name: "Review schedule change" })
@@ -269,8 +279,8 @@ const mocks = {
       await page.evaluate(() => window.savedPlan.items[0].visible),
       false,
     );
-    await checklistTask
-      .getByRole("button", { name: "Schedule", exact: true })
+    await page
+      .getByRole("button", { name: "Confirm delivery", exact: true })
       .click();
     await page.locator(".schedule-dialog [name=startDay]").fill("3");
     await page.getByRole("button", { name: "Preview move" }).click();

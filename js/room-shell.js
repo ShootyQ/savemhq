@@ -386,19 +386,19 @@ export function mountRoom({ page, user, apps, watch, params, actions }) {
           task.projectId === schedule.dataset.scheduleChecklist &&
           task.status !== "done",
       );
-      const html = `<h3>Job checklist</h3><p class="help">Drag a task to a working day below or choose Schedule. Checklist tasks are added to the project draft as internal work.</p>${
+      const html = `<div class="schedule-checklist-heading"><h4>Job checklist</h4><small>Drag to a day or tap to schedule</small></div><div class="schedule-checklist-tabs">${
         tasks
           .map(
             (task) =>
-              `<div class="schedule-task" draggable="true" data-checklist-task="${esc(task.id)}" data-title="${esc(task.title)}"><strong>${esc(task.title)}</strong><button type="button" class="secondary" data-s-action="schedule-checklist">Schedule</button></div>`,
+              `<button type="button" class="secondary schedule-checklist-tab" draggable="true" data-checklist-task="${esc(task.id)}" data-title="${esc(task.title)}" data-s-action="schedule-checklist" title="Schedule ${esc(task.title)}"><span aria-hidden="true" class="schedule-grip">⠿</span><span class="schedule-checklist-title">${esc(task.title)}</span></button>`,
           )
-          .join("") || "<p>No open checklist tasks for this job.</p>"
-      }`;
+          .join("")
+      }</div>`;
       if (schedule.innerHTML !== html && schedule.dataset.rendered !== html) {
         schedule.innerHTML = html;
         schedule.dataset.rendered = html;
       }
-      schedule.hidden = false;
+      schedule.hidden = !tasks.length;
     }
     const node = $("[data-hub-tasks]");
     if (!node) return;

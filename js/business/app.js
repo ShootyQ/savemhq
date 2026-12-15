@@ -1,4 +1,4 @@
-import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-2';
+import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-3';
 import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=materials-1';
 import * as API from './api.js?v=estimate-ai-1';
 import { escape as e, money, preview } from './documents.js?v=accounting-1';

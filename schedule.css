@@ -247,3 +247,55 @@
 .client-document header {
   overflow-wrap: anywhere;
 }
+
+.business-portal .schedule-checklist {
+  min-width: 0;
+  margin: 0.7rem 0 0.85rem;
+}
+.schedule-checklist-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.75rem;
+}
+.schedule-checklist-heading h4 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.schedule-checklist-heading small {
+  color: var(--muted, #526257);
+}
+.schedule-checklist-tabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.25rem;
+  margin: 0.1rem -0.25rem 0;
+}
+.business-portal button.schedule-checklist-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex: 0 0 auto;
+  max-width: min(19rem, 90%);
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.45rem;
+  background: #edf4fa;
+  color: #18354d;
+  border: 1px solid #c4d5e3;
+  font-size: 0.84rem;
+  line-height: 1.25;
+  cursor: grab;
+}
+.business-portal button.schedule-checklist-tab:hover {
+  background: #e1edf6;
+}
+.business-portal button.schedule-checklist-tab:active {
+  cursor: grabbing;
+}
+.schedule-checklist-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
