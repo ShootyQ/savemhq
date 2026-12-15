@@ -16,7 +16,7 @@ export const getDoc=async()=>({exists:()=>true,data:()=>({onboardingComplete:tru
 export const runTransaction=(_,f)=>f({get:async()=>({data:()=>rows.calendarEvents[0]}),update:(ref,v)=>window.moved=v}),addDoc=(ref,t)=>window.task=t,deleteDoc=()=>{},setDoc=()=>{},serverTimestamp=()=>{},updateDoc=(ref,v)=>window.changed=v;
 const date=new Date().toLocaleDateString('sv-SE');
 const rows={
-  tasks:[{id:'t1',title:'Order tile for Johnson',status:'next',priority:'high'}],
+  tasks:[{id:'t1',title:'Order tile for Johnson',status:'next',priority:'high'},{id:'check1',title:'Confirm delivery',status:'next',source:'room-job',projectId:'j1'}],
   calendarEvents:[{id:'ev1',title:'School drop-off',date,time:'08:00'}],
   visits:[{id:'v1',date,start:'09:00',end:'12:00',version:2,workerIds:['owner'],jobId:'j1'},{id:'v2',date,start:'13:30',jobId:'j2'}],
   clients:[{id:'c1',name:'Johnson Residence'}],jobs:[{id:'j1',clientId:'c1',title:'Johnson bathroom remodel'},{id:'j2',title:'Miller kitchen walkthrough'}],
@@ -47,7 +47,19 @@ export const list=async t=>{
  return t==='settings'?[{id:'profile',active:true,startDate:'2025-01-01'}]:[];};
 export const aiEstimate=async()=>({enabled:true,remaining:10,used:0,limit:10});
 export const upload=()=>{},imageBlob=()=>{},accountingOptions=async()=>({}),syncDesk=()=>{},watchAiAccess=(uid,fn)=>{queueMicrotask(()=>fn(true));return ()=>{}};
-export const command=async x=>{window.saved=x};
+let plan;
+export const command=async x=>{
+ if(x.action.startsWith('schedule')){
+  const M=window.BusinessSchedule;
+  plan ||= {...M.normalize({startDate:'2099-12-01'}),version:0,publishedVersion:0};
+  if(x.action==='scheduleGet')return {plan,visits:[]};
+  if(x.action==='schedulePreview')return {plan:M.change(plan,x.payload.change),moved:[],conflicts:[],previewHash:'review'};
+  if(x.action==='scheduleApply'){
+   plan={...M.change(plan,x.payload.change),version:plan.version+1,publishedVersion:0};window.savedPlan=plan;return {};
+  }
+ }
+ window.saved=x;
+};
 `;
 const mocks = {
   "firebase-auth.js":
@@ -238,6 +250,37 @@ const mocks = {
     await page.fill("[data-hub-tasks] input[required]", "Order parts");
     await click("[data-hub-tasks] button");
     await page.waitForFunction(() => window.task?.title === "Order parts");
+    await click("[data-schedule=j1]");
+    const checklistTask = page.locator("[data-checklist-task=check1]");
+    await checklistTask.dragTo(page.locator("[data-drop-date='2099-12-02']"));
+    await page
+      .getByRole("heading", { name: "Review schedule change" })
+      .waitFor();
+    assert.match(
+      await page.locator(".schedule-dialog").innerText(),
+      /Confirm delivery.*Internal only/s,
+    );
+    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await page
+      .locator("[data-drop-date='2099-12-02']")
+      .getByText("Confirm delivery")
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => window.savedPlan.items[0].visible),
+      false,
+    );
+    await checklistTask
+      .getByRole("button", { name: "Schedule", exact: true })
+      .click();
+    await page.locator(".schedule-dialog [name=startDay]").fill("3");
+    await page.getByRole("button", { name: "Preview move" }).click();
+    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await page
+      .locator("[data-drop-date='2099-12-03']")
+      .getByText("Confirm delivery")
+      .waitFor();
+    assert.equal(await page.evaluate(() => window.savedPlan.items.length), 1);
+    await click("#schedule-workspace [data-job=j1]");
     await click("[data-hub-tab=Materials]");
     assert(await page.isChecked("[data-material-line]"));
     await page.setViewportSize({ width: 390, height: 844 });

@@ -1,4 +1,4 @@
-import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-1';
+import { mountSchedule, clearSchedule } from './schedule.js?v=schedule-2';
 import { openAiBuilder, clearAiBuilder, setAiAccess } from './ai-builder.js?v=materials-1';
 import * as API from './api.js?v=estimate-ai-1';
 import { escape as e, money, preview } from './documents.js?v=accounting-1';
@@ -43,7 +43,7 @@ const dependencies = {
   Settings: ['workers', 'templates'],
 };
 const roomMode = new URLSearchParams(location.search).get("room")==="1";
-const hub = roomMode ? (await import("./hub.js")).createHub({
+const hub = roomMode ? (await import("./hub.js?v=checklist-1")).createHub({
  state,API,F,e,money,day,active,all,find,clientName,jobName,report,invoiceBalance,heading,row,btn,empty,preview,readForm,updateEstimatePreview,render,notice
 }) : null;
 if (hub) {

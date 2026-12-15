@@ -53,7 +53,7 @@ export async function mountSchedule(
     container.innerHTML = `<section class="panel"><h2>Project schedules</h2><p>Choose a job to build its day-by-day plan.</p>${jobs.map((j) => `<p><button data-schedule="${e(j.id)}">${e(j.title)}</button></p>`).join("") || "<p>Create a job from an accepted estimate first.</p>"}</section>`;
     return;
   }
-  let data, month, dragId;
+  let data, month, draggedTask;
   const message = (error) => {
     if (live()) container.querySelector("[data-s-status]").textContent = error;
   };
@@ -112,7 +112,7 @@ export async function mountSchedule(
       dates
         .map(
           (i) =>
-            `<article class="schedule-task" draggable="${!M.fixed(i)}" data-task="${e(i.id)}"><div><p class="eyebrow">Day ${i.startDay}${i.duration > 1 ? `–${i.startDay + i.duration - 1}` : ""} · ${e(i.status)}${i.pinned ? " · Pinned" : ""}${!i.visible ? " · Internal only" : ""}</p><h3 draggable="${!M.fixed(i)}" data-drag-task="${e(i.id)}">${e(i.title)}</h3><p>${i.dates.length ? `${i.dates[0]} – ${i.dates.at(-1)}` : "Dates to be confirmed"}</p><p class="preserve">${e(i.clientDescription)}</p>${i.privateNotes ? `<details><summary>Private notes</summary><p class="preserve">${e(i.privateNotes)}</p></details>` : ""}${data.visits
+            `<article class="schedule-task" draggable="${!M.fixed(i)}" data-task="${e(i.id)}" data-drag-task="${e(i.id)}"><div><p class="eyebrow">Day ${i.startDay}${i.duration > 1 ? `–${i.startDay + i.duration - 1}` : ""} · ${e(i.status)}${i.pinned ? " · Pinned" : ""}${!i.visible ? " · Internal only" : ""}</p><h3>${e(i.title)}</h3><p>${i.dates.length ? `${i.dates[0]} – ${i.dates.at(-1)}` : "Dates to be confirmed"}</p><p class="preserve">${e(i.clientDescription)}</p>${i.privateNotes ? `<details><summary>Private notes</summary><p class="preserve">${e(i.privateNotes)}</p></details>` : ""}${data.visits
               .filter((v) => v.scheduleItemId === i.id)
               .map(
                 (v) =>
@@ -124,7 +124,7 @@ export async function mountSchedule(
         )
         .join("") ||
       "<p>No tasks yet. Start with Day 1 and add the work that follows.</p>"
-    }</section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><div class="table-scroll"><div class="schedule-calendar">${Array.from(
+    }</section><section class="panel" hidden data-schedule-checklist="${e(jobId)}"></section><section class="panel"><div class="section-head"><h3>Project calendar · ${e(month.slice(0, 7))}</h3><div class="actions">${button("Previous month", "previous")}${button("Next month", "next")}</div></div><p class="help">All-day tasks are plans; timed visits reserve crew. Business timezone: ${e(data.timezone || "America/Chicago")}.</p><div class="table-scroll"><div class="schedule-calendar">${Array.from(
       { length: 42 },
       (_, index) => {
         const date = M.add(first, index);
@@ -132,7 +132,7 @@ export async function mountSchedule(
           .filter((i) => i.dates.includes(date))
           .map(
             (i) =>
-              `<button class="schedule-plan" data-s-action="move" data-s-value="${e(i.id)}">All day · ${e(i.title)}</button>`,
+              `<button class="schedule-plan" draggable="${!M.fixed(i)}" data-drag-task="${e(i.id)}" data-s-action="move" data-s-value="${e(i.id)}">All day · ${e(i.title)}</button>`,
           )
           .join("")}${data.visits
           .filter((v) => v.date === date)
@@ -220,9 +220,45 @@ export async function mountSchedule(
         }),
     );
   }
+  function placeChecklistTask(row, date) {
+    const id = "checklist-" + row.dataset.checklistTask;
+    if (data.plan.items.some((item) => item.id === id)) {
+      move(id, date);
+      return;
+    }
+    if (!data.plan.startDate) {
+      message(
+        "Set the project start under Working days & dates before adding checklist tasks to the calendar.",
+      );
+      return;
+    }
+    const addToDay = (chosen) => {
+      const startDay = M.dates(data.plan, 1000).indexOf(chosen) + 1;
+      if (!startDay)
+        throw Error("Choose a working day on or after the project start.");
+      return review({
+        type: "item",
+        item: {
+          id,
+          title: row.dataset.title,
+          startDay,
+          duration: 1,
+          status: "planned",
+          visible: false,
+        },
+      });
+    };
+    if (date) return addToDay(date);
+    modal(
+      "Schedule checklist task",
+      `<p>${e(row.dataset.title)}</p>${field("date", "Working day", M.dates(data.plan, 1)[0], "date", "required")}<p>This adds an internal task to the draft schedule. The original checklist item stays in Workroom.</p>`,
+      "Review change",
+      (form) => addToDay(form.get("date")),
+    );
+  }
   function move(id, date) {
     const item = data.plan.items.find((i) => i.id === id);
-    if (M.fixed(item)) {
+    if (!item || M.fixed(item)) {
       message("Started, completed, and pinned tasks stay fixed.");
       return;
     }
@@ -329,6 +365,8 @@ export async function mountSchedule(
       if (action === "edit")
         editItem(data.plan.items.find((i) => i.id === value));
       if (action === "move") move(value);
+      if (action === "schedule-checklist")
+        await placeChecklistTask(target.closest("[data-checklist-task]"));
       if (action === "remove") await review({ type: "remove", id: value });
       if (action === "settings")
         modal(
@@ -451,26 +489,36 @@ export async function mountSchedule(
     }
   };
   container.ondragstart = (event) => {
-    const task = event.target.closest("[data-drag-task]");
-    if (task?.draggable) {
-      dragId = task.dataset.dragTask;
-      event.dataTransfer.setData("text/plain", dragId);
-    }
+    const task = event.target.closest(
+      "[data-drag-task], [data-checklist-task]",
+    );
+    if (!task?.draggable) return;
+    draggedTask = task;
+    event.dataTransfer.setData(
+      "text/plain",
+      task.dataset.dragTask || task.dataset.checklistTask,
+    );
+  };
+  container.ondragend = () => {
+    draggedTask = null;
   };
   container.ondragover = (event) => {
-    if (event.target.closest("[data-drop-date]")) event.preventDefault();
+    if (draggedTask && event.target.closest("[data-drop-date]"))
+      event.preventDefault();
   };
-  container.ondrop = (event) => {
-    event.preventDefault();
+  container.ondrop = async (event) => {
     const cell = event.target.closest("[data-drop-date]");
-    if (cell && dragId) {
-      try {
-        move(dragId, cell.dataset.dropDate);
-      } catch (error) {
-        message(error.message);
-      }
+    const task = draggedTask;
+    draggedTask = null;
+    if (!cell || !task || !container.contains(task)) return;
+    event.preventDefault();
+    try {
+      if (task.dataset.checklistTask)
+        await placeChecklistTask(task, cell.dataset.dropDate);
+      else move(task.dataset.dragTask, cell.dataset.dropDate);
+    } catch (error) {
+      message(error.message);
     }
-    dragId = null;
   };
   try {
     await reload();

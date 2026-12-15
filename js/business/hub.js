@@ -234,7 +234,7 @@ export function createHub({
         section(
           "Scheduled tasks",
           tasks ||
-            empty("No project tasks", "Add tasks to the project schedule."),
+            empty("No scheduled tasks", "Open the project schedule to place tasks from the job checklist."),
           btn("Manage schedule", `data-schedule="${e(j.id)}"`),
         ) +
         `<section class="panel" hidden data-hub-tasks="${e(j.id)}" data-title="${e(j.title)}"></section>`,
