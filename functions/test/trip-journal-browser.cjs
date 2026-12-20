@@ -53,8 +53,11 @@ async function run() {
     await page.waitForSelector(".trip-feed-shell.expanded");
     assert.equal(await page.locator(".trip-feed-item").count(),3);
     await page.addInitScript(()=>{
-      navigator.geolocation.getCurrentPosition=(ok,fail)=>window.failure
-        ? fail({code:window.failure}):ok({coords:{latitude:44,longitude:-92}});
+      navigator.geolocation.getCurrentPosition=(ok,fail,options)=>{
+        window.cacheAge = options.maximumAge;
+        if (window.failure) return fail({code:window.failure});
+        ok({timestamp:Date.now()-(window.age || 0),coords:{latitude:window.lat || 44,longitude:-92,accuracy:40}});
+      };
     });
     await page.goto(origin+"/carlsons-road-trip-log.html");
     await page.click('#portraits button[value="max"]');
@@ -74,10 +77,26 @@ async function run() {
     await page.click("#skip-pin");
     await page.click("#trip-log-submit");
     assert.equal(await page.evaluate(()=>saved.lat),null);
-    await page.evaluate(()=>window.failure=0);
+    await page.evaluate(()=>{window.failure=0; window.age=300000});
     await page.fill("#trip-log-content","With GPS");
     await page.click("#trip-log-submit");
-    assert.equal(await page.evaluate(()=>saved.locationSource),"gps");
+    assert.match(await page.textContent("#gps-status"),/old location/);
+    assert.equal(await page.evaluate(()=>saved.locationSource),"skipped");
+    assert.equal(await page.evaluate(()=>window.cacheAge),0);
+    await page.evaluate(()=>window.age=0);
+    await page.click("#trip-log-submit");
+    await page.waitForSelector("#pin-map .leaflet-interactive");
+    assert.match(await page.textContent("#gps-status"),/40 meters/);
+    assert.equal(await page.evaluate(()=>saved.locationSource),"skipped");
+    await page.evaluate(()=>{
+      const now=Date.now();
+      Date.now=()=>now+61000;
+      window.lat=43;
+    });
+    await page.click("#trip-log-submit");
+    assert.equal(await page.evaluate(()=>saved.locationSource),"skipped");
+    await page.click("#trip-log-submit");
+    assert.deepEqual(await page.evaluate(()=>[saved.locationSource,saved.lat]),["gps",43]);
     assert.equal(await page.evaluate(()=>document.body.scrollWidth),390);
     assert.deepEqual(errors,[]);
     console.log("PASS grouped pins, filters, gallery, mobile memories, GPS, manual and skipped pins");

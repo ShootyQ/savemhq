@@ -336,16 +336,25 @@ export const inferRouteLeg = ({ lat, lng } = {}) => {
 
 export const captureSubmitLocation = () =>
   new Promise((resolve) => {
-    if (!("geolocation" in navigator)) {
+    if (!navigator.geolocation) {
       resolve({ lat: null, lng: null, locationSource: "unavailable" });
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      ({coords, timestamp}) => {
+        const lat = coordinate(coords.latitude, 90);
+        const lng = coordinate(coords.longitude, 180);
+        if (lat === null || lng === null) {
+          resolve({lat: null, lng: null, locationSource: "unavailable"});
+          return;
+        }
+        if (!Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 15000) {
+          resolve({lat: null, lng: null, locationSource: "stale"});
+          return;
+        }
         resolve({
-          lat: Number(position.coords.latitude),
-          lng: Number(position.coords.longitude),
+          lat, lng, timestamp, accuracy: coords.accuracy,
           locationSource: "gps",
         });
       },
@@ -356,7 +365,7 @@ export const captureSubmitLocation = () =>
       {
         enableHighAccuracy: true,
         timeout: 8000,
-        maximumAge: 15000,
+        maximumAge: 0,
       }
     );
   });
@@ -392,8 +401,10 @@ export const submitRoadTripEvent = async ({
     throw new Error("too-many-road-trip-photos");
   }
 
-  onStatus?.("Checking location...");
-  const locationPromise = selectedLocation || captureSubmitLocation();
+  if (!["gps", "manual", "skipped"].includes(selectedLocation?.locationSource)) {
+    throw new Error("Review your location before saving.");
+  }
+  const location = selectedLocation;
   const photoUrls = [];
   const photoPaths = [];
 
@@ -419,7 +430,6 @@ export const submitRoadTripEvent = async ({
     photoPaths.push(photoPath);
   }
 
-  const location = await locationPromise;
   const routeLeg = inferRouteLeg(location);
 
   onStatus?.("Saving moment...");
