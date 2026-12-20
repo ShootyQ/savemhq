@@ -935,19 +935,17 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="trip-journal.css">
+    <script type="module" src="./js/trip-shell.js"></script>
   </head>
   <body data-page="road-trip-book">
     <main class="book-export-shell">
       <section class="book-toolbar no-print">
         <article class="book-toolbar-card">
-          <p class="book-toolbar-kicker">Road Trip Export</p>
-          <h1>Chronological Book Builder</h1>
-          <p>
-            This page turns the live road-trip entries into compact print pages in timestamp order, tuned for a short book with lots of small photos and captions.
-          </p>
-          <p class="book-screen-note">
-            Best results: open this from the hosted site or Live Server, then use either <strong>Download PDF</strong> or <strong>Print / Save PDF</strong>.
-          </p>
+          <p class="book-toolbar-kicker">Carlson road trip</p>
+          <h1>Scrapbook</h1>
+          <p>Explore each day or print the whole trip. Tap a photo to enlarge it.</p>
+          <div id="daily-highlights"></div>
         </article>
 
         <article class="book-toolbar-card">
@@ -998,6 +996,6 @@
     </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
-    <script type="module" src="./js/road-trip-book.js?v=20261220"></script>
+    <script type="module" src="./js/road-trip-book.js?v=journal1"></script>
   </body>
 </html>
