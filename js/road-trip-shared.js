@@ -1,3 +1,4 @@
+import { coordinate } from "./trip-journal.js";
 import {
   addDoc,
   collection,
@@ -348,13 +349,14 @@ export const captureSubmitLocation = () =>
           locationSource: "gps",
         });
       },
-      () => {
-        resolve({ lat: null, lng: null, locationSource: "denied" });
+      (error) => {
+        const locationSource = ({1: "denied", 3: "timeout"})[error.code] || "unavailable";
+        resolve({ lat: null, lng: null, locationSource });
       },
       {
         enableHighAccuracy: true,
         timeout: 8000,
-        maximumAge: 300000,
+        maximumAge: 15000,
       }
     );
   });
@@ -366,6 +368,7 @@ export const submitRoadTripEvent = async ({
   subject = "",
   subjectLabel = "",
   content = "",
+  selectedLocation = null,
   photoFile = null,
   photoFiles = [],
   sourcePage = "",
@@ -390,7 +393,7 @@ export const submitRoadTripEvent = async ({
   }
 
   onStatus?.("Checking location...");
-  const locationPromise = captureSubmitLocation();
+  const locationPromise = selectedLocation || captureSubmitLocation();
   const photoUrls = [];
   const photoPaths = [];
 
@@ -511,8 +514,8 @@ export const subscribeToRoadTripEvents = ({ onData, onError } = {}) => {
           photoUrls: normalizedPhotoUrls,
           photoPaths: normalizedPhotoPaths,
           routeLeg: String(data.routeLeg || "").trim(),
-          lat: Number.isFinite(Number(data.lat)) ? Number(data.lat) : null,
-          lng: Number.isFinite(Number(data.lng)) ? Number(data.lng) : null,
+          lat: coordinate(data.lat, 90),
+          lng: coordinate(data.lng, 180),
           locationSource: String(data.locationSource || "").trim(),
           sourcePage: String(data.sourcePage || "").trim(),
           createdAt,

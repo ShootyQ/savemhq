@@ -9,50 +9,22 @@
       content="One quick road-trip logger for talking, singing, and what the crew is doing, with submit-time location and up to three photos."
     />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="trip-journal.css">
+    <script type="module" src="./js/trip-shell.js"></script>
   </head>
   <body data-page="road-trip-log">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Quick Log</p>
-            <h1>One Logger For The Whole Trip</h1>
-            <p class="subheadline">Talking, singing, and what the crew is doing all land here now, with one fast form and one live feed.</p>
-            <div class="hero-surface">
-              <p class="intro">Pick the moment type, add up to three photos, and save it. If location is available when you submit, the hub pins it automatically.</p>
-              <p class="wink">This is the one page to use for quotes, sing-alongs, snack stops, hotel chaos, and everything in between.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="#trip-log-panel">Open Logger</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip.html">Back To Hub</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip.html#trip-map-section">Open Live Map</a>
-            </div>
-          </div>
-
-          <aside class="trip-summary-card project-card">
-            <p class="section-kicker">Best Use</p>
-            <h2>One flow, three kinds of moments.</h2>
-            <div class="trip-log-tips">
-              <span>Talking</span>
-              <span>Singing</span>
-              <span>What we're doing</span>
-              <span>Snack stop chaos</span>
-              <span>Full-car singalong</span>
-            </div>
-          </aside>
-        </div>
-      </section>
-
       <section class="section section-card">
         <div class="container trip-section-grid">
           <article id="trip-log-panel" class="project-card trip-log-shell hidden">
             <div>
-              <p class="section-kicker">Submit A Moment</p>
-              <h2>Log what just happened</h2>
-              <p class="small-note">Approved accounts only. Entries appear on the hub without a refresh.</p>
+              <p class="section-kicker">Carlson road trip</p>
+              <h2>Add a memory</h2>
+              <p class="small-note">Your photos and any pin you include will be public.</p>
             </div>
 
             <form id="road-trip-log-form" class="trip-log-form">
@@ -66,8 +38,9 @@
               </div>
 
               <div class="trip-log-field">
-                <label for="trip-log-subject">Who was it about?</label>
-                <select id="trip-log-subject" name="subject" required>
+                <span>Who was it about?</span>
+                <div id="portraits" role="group" aria-label="Choose a person"></div>
+                <select id="trip-log-subject" name="subject" hidden>
                   <option value="family">Everybody</option>
                   <option value="max">Max</option>
                   <option value="ellie">Ellie</option>
@@ -85,7 +58,7 @@
               <div class="trip-log-field">
                 <label for="trip-log-photo">Attach pictures</label>
                 <input id="trip-log-photo" class="trip-text-input" type="file" accept="image/*" multiple />
-                <p id="trip-log-photo-note" class="small-note">Optional. Add up to 3 photos. They show in the live feed, not on the map pins.</p>
+                <p id="trip-log-photo-note" class="small-note">Optional. Add up to 3 photos. The first photo can appear on the map pin.</p>
               </div>
 
               <div id="trip-log-quick-picks" class="trip-inline-note trip-quick-pick-shell">
@@ -105,10 +78,14 @@
                 </div>
               </div>
 
-              <div class="trip-inline-note">
-                <strong>Location behavior</strong>
-                <span class="small-note">The page asks for current location when you submit. No background tracking.</span>
-              </div>
+              <fieldset id="pin-field">
+                <legend>Map location</legend>
+                <p id="gps-status" role="status"></p>
+                <button type="button" id="check-gps">Check GPS</button>
+                <button type="button" id="choose-pin">Choose pin</button>
+                <button type="button" id="skip-pin">No pin</button>
+                <div id="pin-map" hidden></div>
+              </fieldset>
 
               <div class="form-actions">
                 <button id="trip-log-submit" class="btn btn-primary" type="submit">Save moment</button>
@@ -139,12 +116,14 @@
       </div>
     </footer>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module">
       import { hasSectionAccess, initHeaderAuth } from "./js/auth-shared.js";
       import { initHeaderShell } from "./js/header-shell.js";
       import { mountSiteHeader } from "./js/header-component.js";
       import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
-      import { submitRoadTripEvent } from "./js/road-trip-shared.js?v=20261220";
+      import { locationPicker } from "./js/trip-location.js";
+      import { submitRoadTripEvent, ROAD_TRIP_SUBJECTS } from "./js/road-trip-shared.js?v=journal1";
 
       mountSiteHeader({
         brandHref: "index.html",
@@ -191,6 +170,27 @@
       const form = document.getElementById("road-trip-log-form");
       const eventTypeSelect = document.getElementById("trip-log-type");
       const subjectSelect = document.getElementById("trip-log-subject");
+      const picker = locationPicker();
+      const portraits = document.getElementById("portraits");
+      function showSelection() {
+        for (const button of portraits.children) {
+          button.setAttribute("aria-pressed", button.value === subjectSelect.value);
+        }
+      }
+      for (const option of subjectSelect.options) {
+        const button = document.createElement("button");
+        const person = ROAD_TRIP_SUBJECTS[option.value];
+        button.type = "button";
+        button.value = option.value;
+        button.innerHTML = person.imageSrc ? `<img src="${person.imageSrc}" alt="">` : "<span>All</span>";
+        button.append(person.label);
+        button.onclick = () => {
+          subjectSelect.value = option.value;
+          showSelection();
+        };
+        portraits.append(button);
+      }
+      showSelection();
       const contentLabel = document.getElementById("trip-log-content-label");
       const contentInput = document.getElementById("trip-log-content");
       const photoInput = document.getElementById("trip-log-photo");
@@ -210,7 +210,7 @@
         const selectedPhotos = getSelectedPhotos();
 
         if (!selectedPhotos.length) {
-          photoNote.textContent = "Optional. Add up to 3 photos. They show in the live feed, not on the map pins.";
+          photoNote.textContent = "Optional. Add up to 3 photos. The first photo can appear on the map pin.";
           return;
         }
 
@@ -280,7 +280,13 @@
         statusText.textContent = `Saving ${eventTypeMeta.label.toLowerCase()} moment and checking current location...`;
 
         try {
+          const selectedLocation = await picker.resolve();
+          if (!selectedLocation) {
+            statusText.textContent = "Choose a pin, retry GPS or select No pin, then save again.";
+            return;
+          }
           const location = await submitRoadTripEvent({
+            selectedLocation,
             userEmail: currentUserEmail,
             approvalPerson,
             eventType: eventTypeSelect.value,
@@ -300,16 +306,14 @@
           });
 
           form.reset();
+          picker.reset();
+          showSelection();
           eventTypeSelect.value = "kid-said";
           subjectSelect.value = "family";
           syncFormMode();
           updatePhotoNote();
-          contentInput.focus();
-
-          const savedWithPhotos = selectedPhotos.length > 0;
-          statusText.textContent = Number.isFinite(location.lat) && Number.isFinite(location.lng)
-            ? (savedWithPhotos ? `${eventTypeMeta.label} saved with ${selectedPhotos.length} photo${selectedPhotos.length === 1 ? "" : "s"} and pinned on the map.` : `${eventTypeMeta.label} saved and pinned on the map.`)
-            : (savedWithPhotos ? `${eventTypeMeta.label} saved with ${selectedPhotos.length} photo${selectedPhotos.length === 1 ? "" : "s"}. Location was unavailable, so it will appear in the feed without a pin.` : `${eventTypeMeta.label} saved. Location was unavailable, so it will appear in the feed without a pin.`);
+          statusText.textContent = location.lat == null ? "Saved without a map pin." : "Saved and pinned on the map.";
+          statusText.scrollIntoView({block:"nearest"});
         } catch (error) {
           console.error("Could not save moment", error);
           const details = error && typeof error === "object" && "message" in error ? String(error.message) : "unknown";

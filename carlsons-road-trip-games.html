@@ -9,38 +9,18 @@
       content="Live scoreboard and game hub for the Carlson road trip, including Kid's Said It Bingo and future minivan games."
     />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="trip-journal.css">
+    <script type="module" src="./js/trip-shell.js"></script>
   </head>
   <body data-page="road-trip-games">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Road Trip Arcade</p>
-            <h1>Road Trip Games</h1>
-            <p class="subheadline">
-              One place for family and friends to peek at the live scoreboard, open each game, and follow the latest van-sized nonsense.
-            </p>
-            <div class="hero-surface">
-              <p class="intro">
-                Think of this as the game shelf for the trip. As we add more games, they will land here with a live score tile and a link to jump in.
-              </p>
-              <p class="wink">Bingo, Alphabet, Scavenger Hunt, Shared States, and Photo Proof are live now.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="carlsons-kids-said-it-bingo.html">Open Bingo</a>
-              <a class="btn btn-secondary" href="carlsons-alphabet-game.html">Open Alphabet Game</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-scavenger-hunt.html">Open Scavenger Hunt</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-states.html">Open Shared States</a>
-              <a class="btn btn-secondary" href="carlsons-photo-proof-challenges.html">Open Photo Challenges</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip.html">Back To Live Map</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <div class="journey-heading"><div>
+        <small>In the car</small><h1>Road trip games</h1>
+        <p class="subheadline">Pick up where you left off.</p>
+      </div></div>
       <section class="section section-card">
         <div class="container trip-games-layout">
           <article class="project-card trip-summary-card trip-games-summary-card">
@@ -70,8 +50,8 @@
 
           <div>
             <p class="section-kicker">Game Shelf</p>
-            <h2>Open A Game</h2>
-            <p class="section-intro">Each tile can become its own live tracker as the trip grows.</p>
+            <h2>Games</h2>
+            <p class="section-intro">Scores update as you play.</p>
             <div id="trip-games-grid" class="trip-game-grid trip-games-hub-grid" aria-live="polite"></div>
           </div>
         </div>
@@ -117,8 +97,6 @@
       if (ROAD_TRIP_IS_ARCHIVED) {
         document.querySelector("h1").textContent = "Previous Trip Game Scores";
         document.querySelector(".subheadline").textContent = "Saved scores from the Nashville and Asheville trip.";
-        document.querySelector(".hero-surface").remove();
-        document.querySelector(".hero-actions").innerHTML = `<a class="btn btn-secondary" href="carlsons-road-trip.html${ROAD_TRIP_ARCHIVE_QUERY}">Back to Previous Trip</a>`;
       }
 
       mountSiteHeader({
@@ -217,7 +195,7 @@
                   <p class="small-note">${summaryLabel}</p>
                 </div>
                 <div class="trip-game-tile-action">
-                  ${ROAD_TRIP_IS_ARCHIVED ? "" : game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Open Game</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
+                  ${ROAD_TRIP_IS_ARCHIVED ? "" : game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Play ${escapeHtml(game.title)} →</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
                 </div>
               </article>
             `;

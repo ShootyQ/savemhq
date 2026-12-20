@@ -561,7 +561,28 @@ const buildTimelineItems = async ({ includePhotoProof }) => {
     });
 };
 
+function renderDays(items) {
+  const days = new Map();
+  for (const item of items) {
+    const key = item.createdAt ? dateFormatter.format(item.createdAt) : "Undated";
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(item);
+  }
+  document.getElementById("daily-highlights").innerHTML = Array.from(days, ([day, entries]) => {
+    const count = entries.reduce((sum, item) => sum + item.photos.length, 0);
+    return `<details>
+      <summary>${escapeHtml(day)} · ${entries.length} entries · ${count} photos</summary>
+      ${entries.map(item => `<article>
+        <strong>${escapeHtml(item.title)}</strong>
+        <p>${escapeHtml(item.caption)}</p>
+        ${item.photos.map(src => `<img tabindex="0" role="button" loading="lazy" src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}">`).join("")}
+      </article>`).join("")}
+    </details>`;
+  }).join("");
+}
+
 const renderBook = ({ bookTitle, items, itemsPerPage }) => {
+  renderDays(items);
   if (!items.length) {
     elements.root.innerHTML = `
       <article class="book-toolbar-card book-empty-state">

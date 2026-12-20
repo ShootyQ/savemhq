@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Carlsons Insane Road Trip | SavemHQ</title>
+    <title>Carlson road trip | SavemHQ</title>
     <meta
       name="description"
       content="Live road-trip hub for the Carlson family with a shared route map, realtime memory pins, and quick links to phone-friendly road-trip games."
@@ -14,53 +14,24 @@
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       crossorigin=""
     />
+    <link rel="stylesheet" href="trip-journal.css">
+    <script type="module" src="./js/trip-shell.js"></script>
   </head>
   <body data-page="road-trip-hub">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline" id="trip-tagline">Starts Sunday, December 20, 2026</p>
-            <h1>Carlsons Insane Road Trip</h1>
-            <p class="subheadline" id="trip-intro">
-              A simple live page for family and friends to follow along, see where we have been, and catch the best little moments from the van.
-            </p>
-            <div class="hero-surface" data-current-trip>
-              <p class="intro">
-                This is the easiest place to check in from home. New notes and map pins show up here automatically as we post them from the road.
-              </p>
-              <p class="wink">The map updates when we submit a moment, so it works more like a live scrapbook than a constant GPS tracker.</p>
-            </div>
-            <div class="hero-actions trip-live-links" data-current-trip>
-              <a class="btn btn-primary" href="#trip-map-section">Open Live Map</a>
-              <a class="btn btn-primary" href="carlsons-road-trip-log.html">Open Quick Logger</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Open Games Hub</a>
-              <a class="btn btn-secondary" href="carlsons-alphabet-game.html">Open Alphabet Game</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-scavenger-hunt.html">Open Scavenger Hunt</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-states.html">Open Shared States</a>
-              <a class="btn btn-secondary" href="carlsons-photo-proof-challenges.html">Open Photo Challenges</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-log.html">Go To Logging</a>
-            </div>
-            <div class="hero-actions" id="trip-record-links">
-              <a class="btn btn-secondary" href="carlsons-road-trip.html?trip=carlsons-insane-road-trip-2026">View Previous Trip</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <div class="journey-heading">
+        <div><small id="trip-tagline">December 20, 2026</small>
+        <h1>Carlson road trip</h1><span id="trip-intro"></span></div>
+        <div id="trip-record-links"><a href="?trip=carlsons-insane-road-trip-2026">Previous trip ↗</a></div>
+      </div>
       <section id="trip-map-section" class="section section-card">
         <div class="container trip-section-grid">
           <article class="project-card trip-map-shell">
-            <div class="trip-map-toolbar">
-              <div>
-                <p class="section-kicker">Live Map</p>
-                <h2>Road Memories Defining The Route</h2>
-                <p id="trip-map-status" class="small-note" aria-live="polite">Loading trip bounds and live events...</p>
-              </div>
-
+            <details class="journal-filters">
+              <summary>Filter memories</summary>
               <div class="trip-filter-row">
                 <label for="trip-person-filter">Who</label>
                 <select id="trip-person-filter" name="person-filter">
@@ -80,34 +51,20 @@
                   <option value="song">Singing</option>
                   <option value="doing">What We're Doing</option>
                 </select>
+                <label for="trip-author">Logged by</label>
+                <select id="trip-author"><option value="all">Anyone</option><option value="savannah">Savannah</option><option value="andy">Andy</option></select>
+                <label for="trip-date">Date</label><input type="date" id="trip-date">
+                <button type="button" id="clear-filters">Clear filters</button>
               </div>
-            </div>
-
-            <div class="trip-stat-grid" aria-live="polite">
-              <div class="trip-stat-chip">
-                <span class="small-note">Total logs</span>
-                <strong id="trip-total-events">0</strong>
-              </div>
-              <div class="trip-stat-chip">
-                <span class="small-note">Pinned on map</span>
-                <strong id="trip-mapped-events">0</strong>
-              </div>
-              <div class="trip-stat-chip">
-                <span class="small-note">Latest update</span>
-                <strong id="trip-latest-event">Waiting</strong>
-              </div>
-            </div>
-
+            </details>
+            <p id="trip-map-status" role="status">Loading memories…</p>
             <div id="trip-map" class="trip-map-frame" role="application" aria-label="Road trip map"></div>
           </article>
 
           <aside class="project-card trip-feed-shell">
-            <div>
-              <p class="section-kicker">Recent Activity</p>
-              <h2>What Just Happened</h2>
-              <p class="small-note">Newest five entries stay at the top. Unmapped entries still appear here, and older ones load in smaller batches.</p>
-              <p id="trip-feed-status" class="small-note">Sign in as an approved logger to remove a mistaken post.</p>
-            </div>
+            <button id="sheet-toggle" type="button" aria-expanded="false">Memories ↑</button>
+            <h2>Memories</h2>
+            <p id="trip-feed-status" class="small-note"></p>
             <div id="trip-feed-list" class="trip-feed-list" aria-live="polite">
               <article class="trip-empty-card">
                 <h3>Waiting for the first road-trip log</h3>
@@ -122,86 +79,10 @@
         </div>
       </section>
 
-      <section class="section" data-current-trip>
-        <div class="container">
-          <p class="section-kicker">Trip Shelf</p>
-          <h2>Games, Logs, And Live Scoreboards</h2>
-          <p class="section-intro">A tile-based shelf so we can keep adding games, score trackers, and quick logging tools without rebuilding the whole page.</p>
-
-          <div class="trip-game-grid">
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Live scoreboard</span>
-              <h3>Road Trip Games</h3>
-              <p>The main hub for every game, with live win counts and links to open each one as we add them.</p>
-              <a class="btn btn-primary" href="carlsons-road-trip-games.html">Open Games Hub</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Bingo</span>
-              <h3>Kid's Said It Bingo</h3>
-              <p>Two live cards, one for Andy and one for Savannah, with automatic win tracking and a fresh round after each bingo.</p>
-              <a class="btn btn-primary" href="carlsons-kids-said-it-bingo.html">Open Bingo</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Win tracker</span>
-              <h3>Alphabet Game</h3>
-              <p>A one-tap score tracker for the alphabet game, with live totals for Andy and Savannah.</p>
-              <a class="btn btn-primary" href="carlsons-alphabet-game.html">Open Alphabet Game</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Scavenger hunt</span>
-              <h3>Road Trip Scavenger Hunt</h3>
-              <p>Start from a shared roadside checklist, mark finds fast, and add new oddities whenever the trip invents them.</p>
-              <a class="btn btn-primary" href="carlsons-road-trip-scavenger-hunt.html">Open Scavenger Hunt</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Shared board</span>
-              <h3>Shared States Game</h3>
-              <p>Use one common family states list for the trip and watch the board fill in as either of you claims a new state.</p>
-              <a class="btn btn-primary" href="carlsons-road-trip-states.html">Open Shared States</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Photo proof</span>
-              <h3>Photo Proof Challenges</h3>
-              <p>Snap proof of the weirdest snacks, funniest signs, sketchiest mascots, best moments, and strangest town names for live points.</p>
-              <a class="btn btn-primary" href="carlsons-photo-proof-challenges.html">Open Photo Challenges</a>
-            </article>
-
-            <article class="project-card trip-game-card">
-              <span class="trip-category-badge">Quick logger</span>
-              <h3>Moments, Singing, And Doing</h3>
-              <p>One fast logger for quotes, sing-alongs, snack stops, pool runs, restaurant chaos, and every other live road-trip update.</p>
-              <a class="btn btn-primary" href="carlsons-road-trip-log.html">Open Quick Logger</a>
-            </article>
-          </div>
-        </div>
-      </section>
     </main>
-
-    <footer class="site-footer">
-      <div class="container footer-wrap">
-        <p>Carlsons Insane Road Trip, live from the minivan.</p>
-        <nav aria-label="Footer">
-          <ul class="footer-nav">
-            <li><a href="index.html">Home</a></li>
-            <li><a href="#trip-map-section">Live Map</a></li>
-            <li><a href="carlsons-road-trip-games.html">Games</a></li>
-            <li><a href="carlsons-alphabet-game.html">Alphabet</a></li>
-            <li><a href="carlsons-road-trip-scavenger-hunt.html">Scavenger</a></li>
-            <li><a href="carlsons-road-trip-states.html">States</a></li>
-            <li><a href="carlsons-photo-proof-challenges.html">Photos</a></li>
-            <li><a href="carlsons-road-trip-log.html">Log</a></li>
-          </ul>
-        </nav>
-      </div>
-    </footer>
-
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script type="module">
+      import { tripDay, pinGroups } from "./js/trip-journal.js";
       import { hasSectionAccess, initHeaderAuth } from "./js/auth-shared.js";
       import { initHeaderShell } from "./js/header-shell.js";
       import { mountSiteHeader } from "./js/header-component.js";
@@ -210,7 +91,6 @@
         deleteRoadTripEvent,
         ROAD_TRIP_ARCHIVE_QUERY,
         ROAD_TRIP_IS_ARCHIVED,
-        ROAD_TRIP_EVENT_TYPES,
         ROAD_TRIP_REACTION_OPTIONS,
         ROAD_TRIP_ROUTE_POINTS,
         escapeHtml,
@@ -219,7 +99,7 @@
         setRoadTripEventReaction,
         subscribeToRoadTripEventReactions,
         subscribeToRoadTripEvents,
-      } from "./js/road-trip-shared.js?v=20261220";
+      } from "./js/road-trip-shared.js?v=journal1";
 
       if (ROAD_TRIP_IS_ARCHIVED) {
         document.getElementById("trip-tagline").textContent = "Previous trip · 2026";
@@ -254,10 +134,8 @@
       const tripFeedLoadMore = document.getElementById("trip-feed-load-more");
       const personFilter = document.getElementById("trip-person-filter");
       const eventFilter = document.getElementById("trip-event-filter");
-      const totalEvents = document.getElementById("trip-total-events");
-      const mappedEvents = document.getElementById("trip-mapped-events");
-      const latestEvent = document.getElementById("trip-latest-event");
-
+      const author = document.getElementById("trip-author");
+      const date = document.getElementById("trip-date");
       let allEvents = [];
       let map = null;
       let eventLayer = null;
@@ -281,7 +159,7 @@
         return `
           <div class="trip-photo-grid ${escapeHtml(galleryClassName)} ${safeUrls.length > 1 ? "has-multiple" : "is-single"}">
             ${safeUrls.map((photoUrl, index) => `
-              <img class="${escapeHtml(imageClassName)}" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(`Attached photo ${index + 1} for ${content}`)}" loading="lazy" />
+              <img tabindex="0" role="button" class="${escapeHtml(imageClassName)}" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(`Attached photo ${index + 1} for ${content}`)}" loading="lazy" />
             `).join("")}
           </div>
         `;
@@ -391,20 +269,20 @@
         `;
       };
 
-      const createMarkerAvatarHtml = (subjectMeta) => {
-        return `<span class="trip-map-fallback" aria-hidden="true">${escapeHtml(subjectMeta.shortLabel)}</span>`;
+      const createMarkerHtml = (group) => {
+        const event = group[0];
+        const subject = getSubjectMeta(event.subject, event.subjectLabel);
+        const photo = group.find(item => item.photoUrls.length)?.photoUrls[0];
+        const portrait = subject.imageSrc || getSubjectMeta(event.person, event.personLabel).imageSrc;
+        return `<div class="journal-pin">
+          <span>${escapeHtml(subject.shortLabel)}</span>
+          ${[portrait, photo].filter(Boolean).map(src => `<img src="${escapeHtml(src)}" alt="">`).join("")}
+          ${group.length > 1 ? `<b>${group.length}</b>` : ""}
+        </div>`;
       };
-
-      const createMarkerHtml = (event) => {
-        const subjectMeta = getSubjectMeta(event.subject, event.subjectLabel);
-        const eventTypeMeta = getEventTypeMeta(event.eventType);
-        return `
-          <div class="trip-map-marker ${subjectMeta.className}">
-            ${createMarkerAvatarHtml(subjectMeta)}
-            ${eventTypeMeta.badge ? `<span class="trip-map-badge">${escapeHtml(eventTypeMeta.badge)}</span>` : ""}
-          </div>
-        `;
-      };
+      document.addEventListener("error", e => {
+        if (e.target.matches?.(".journal-pin img")) e.target.remove();
+      }, true);
 
       const markerPopupHtml = (event) => {
         const eventTypeMeta = getEventTypeMeta(event.eventType);
@@ -493,10 +371,11 @@
 
         return allEvents.filter((event) => {
           const matchesPerson = personValue === "all"
-            || event.subject === personValue
-            || event.person === personValue;
+            || event.subject === personValue;
           const matchesType = eventValue === "all" || event.eventType === eventValue;
-          return matchesPerson && matchesType;
+          return matchesPerson && matchesType
+            && (author.value === "all" || author.value === event.person)
+            && (!date.value || tripDay(event.createdAt) === date.value);
         });
       };
 
@@ -617,35 +496,31 @@
 
         eventLayer.clearLayers();
 
-        if (!hasCenteredOnPins) {
-          const pins = events.filter((event) => Number.isFinite(event.lat) && Number.isFinite(event.lng));
-          if (pins.length) {
-            map.fitBounds(pins.map((event) => [event.lat, event.lng]), { padding: [24, 24], maxZoom: 12 });
-            hasCenteredOnPins = true;
-          }
+        const pins = events.filter(e => Number.isFinite(e.lat) && Number.isFinite(e.lng));
+        if (!hasCenteredOnPins && pins.length) {
+          hasCenteredOnPins = true;
+          map.fitBounds(pins.map((event) => [event.lat, event.lng]), { padding: [32, 32], maxZoom: 12 });
         }
 
-        events
-          .filter((event) => Number.isFinite(event.lat) && Number.isFinite(event.lng))
-          .forEach((event) => {
-            const icon = window.L.divIcon({
-              className: "trip-map-marker-wrap",
-              html: createMarkerHtml(event),
-              iconSize: [44, 44],
-              iconAnchor: [22, 22],
-              popupAnchor: [0, -18],
-            });
-
-            window.L.marker([event.lat, event.lng], { icon })
-              .addTo(eventLayer)
-              .bindPopup(markerPopupHtml(event));
+        if (pins.length > 1) {
+          window.L.polyline(pins.slice().reverse().map(e => [e.lat, e.lng]), {
+            color: "#a04424", weight: 3, dashArray: "5 7", interactive: false,
+          }).addTo(eventLayer);
+        }
+        for (const group of pinGroups(pins, coords => map.latLngToLayerPoint(coords))) {
+          const first = group[0];
+          const icon = window.L.divIcon({
+            className: "trip-map-marker-wrap", html: createMarkerHtml(group),
+            iconSize: [44,44], iconAnchor: [22,22], popupAnchor: [0,-20],
           });
-      };
-
-      const renderStats = (events) => {
-        totalEvents.textContent = String(events.length);
-        mappedEvents.textContent = String(events.filter((event) => Number.isFinite(event.lat) && Number.isFinite(event.lng)).length);
-        latestEvent.textContent = events[0]?.createdLabel || "Waiting";
+          const label = group.length > 1 ? `${group.length} memories here` : first.subjectLabel;
+          const marker = window.L.marker([first.lat, first.lng], { icon, title: label }).addTo(eventLayer);
+          marker.getElement().setAttribute("aria-label", label);
+          marker.bindPopup(() => `<div class="journal-popup">
+            ${group.length > 1 ? `<strong>${label}</strong>` : ""}
+            ${group.map(markerPopupHtml).join("")}
+          </div>`, {maxWidth: 265, minWidth: 200});
+        }
       };
 
       const syncReactionSubscriptions = () => {
@@ -686,12 +561,13 @@
         }
 
         const events = filteredEvents();
-        renderStats(events);
+        if (resetFeed) hasCenteredOnPins = false;
         renderFeed(events);
         renderMapMarkers(events);
         scheduleMapRefresh();
+        if (!map) return;
         mapStatus.textContent = events.length
-          ? `${events.length} matching memories loaded live from Firestore.`
+          ? `${events.length} memories · ${events.filter(e => Number.isFinite(e.lat) && Number.isFinite(e.lng)).length} mapped`
           : "No events match the current filters yet.";
       };
 
@@ -770,12 +646,22 @@
         }
       });
 
-      personFilter.addEventListener("change", () => {
-        refreshFromFilters({ resetFeed: true });
-      });
-      eventFilter.addEventListener("change", () => {
-        refreshFromFilters({ resetFeed: true });
-      });
+      map?.on("zoomend", () => requestAnimationFrame(() => renderMapMarkers(filteredEvents())));
+      document.addEventListener("click", event => {
+        const panel = document.querySelector(".journal-filters");
+        if (!panel.contains(event.target)) panel.open = false;
+      }, true);
+      const filters = [personFilter, eventFilter, author, date];
+      const applyFilters = () => {
+        const count = filters.filter(el => el.value && el.value !== "all").length;
+        document.querySelector(".journal-filters summary").textContent = count ? `Filters (${count})` : "Filter memories";
+        refreshFromFilters({resetFeed: true});
+      };
+      filters.forEach(el => el.addEventListener("change", applyFilters));
+      document.getElementById("clear-filters").onclick = () => {
+        filters.forEach(el => el.value = el === date ? "" : "all");
+        applyFilters();
+      };
       tripFeedLoadMore.addEventListener("click", () => {
         const events = filteredEvents();
         const previousCount = getVisibleFeedCount(events);
