@@ -122,8 +122,8 @@
       import { initHeaderShell } from "./js/header-shell.js";
       import { mountSiteHeader } from "./js/header-component.js";
       import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
-      import { locationPicker } from "./js/trip-location.js";
-      import { submitRoadTripEvent, ROAD_TRIP_SUBJECTS } from "./js/road-trip-shared.js?v=journal1";
+      import { locationPicker } from "./js/trip-location.js?v=2";
+      import { submitRoadTripEvent, ROAD_TRIP_SUBJECTS } from "./js/road-trip-shared.js?v=journal2";
 
       mountSiteHeader({
         brandHref: "index.html",
@@ -277,12 +277,12 @@
 
         submitButton.disabled = true;
         updatePhotoNote();
-        statusText.textContent = `Saving ${eventTypeMeta.label.toLowerCase()} moment and checking current location...`;
+        statusText.textContent = `Checking your location choice…`;
 
         try {
           const selectedLocation = await picker.resolve();
           if (!selectedLocation) {
-            statusText.textContent = "Choose a pin, retry GPS or select No pin, then save again.";
+            statusText.textContent = "Review the location above before saving. You can also choose No pin.";
             return;
           }
           const location = await submitRoadTripEvent({
