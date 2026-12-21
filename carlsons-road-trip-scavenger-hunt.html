@@ -10,35 +10,16 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-games">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Game Three</p>
-            <h1>Road Trip Scavenger Hunt</h1>
-            <p class="subheadline">
-              Spot the roadside oddities, mark them off fast, and see who clears the board first.
-            </p>
-            <div class="hero-surface">
-              <p class="intro">
-                The page starts with a general hunt list and lets us add custom roadside finds whenever a new obsession shows up.
-              </p>
-              <p class="wink">Family and friends can watch the progress live. Andy and Savannah can tap finds and add new hunt items.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="#scavenger-board">Open Hunt</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Back To Games Hub</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <header class="atlas-banner atlas-width"><small>Road trip games</small>
+        <h1>Road Trip Scavenger Hunt</h1><a href="carlsons-road-trip-games.html">All games ↗</a></header>
       <section id="scavenger-board" class="section section-card">
         <div class="container trip-games-layout">
           <article class="project-card trip-summary-card trip-games-summary-card">
@@ -77,7 +58,8 @@
           <section class="project-card trip-summary-card trip-scavenger-card">
             <div>
               <p class="section-kicker">Hunt List</p>
-              <h2>Mark Finds Fast</h2>
+              <h2>Roadside finds</h2>
+              <label><input type="checkbox" id="hunt-open"> Hide items both players found</label>
               <p class="small-note">Tap Andy or Savannah when one of the items shows up. Custom items join the same list automatically.</p>
             </div>
 
@@ -143,6 +125,7 @@
         savannahCountValue.textContent = String(scavengerState.savannahFoundCount || 0);
 
         itemList.innerHTML = scavengerState.items
+          .filter(item=>!document.getElementById("hunt-open").checked || !item.andyFound || !item.savannahFound)
           .map((item) => `
             <article class="trip-scavenger-item ${item.isCustom ? "is-custom" : ""}">
               <div>
@@ -165,6 +148,7 @@
       initHeaderShell();
       initRevealMotion();
 
+      document.getElementById("hunt-open").onchange = renderState;
       itemList.addEventListener("click", async (event) => {
         const target = event.target instanceof Element ? event.target.closest(".trip-scavenger-toggle") : null;
         if (!target || !canManageHunt) {

@@ -10,35 +10,16 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-bingo">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Game One</p>
-            <h1>Kid's Said It Bingo</h1>
-            <p class="subheadline">
-              Two live bingo cards, one for Andy and one for Savannah, built from the phrases we are almost guaranteed to hear on the road.
-            </p>
-            <div class="hero-surface">
-              <p class="intro">
-                Family and friends can watch along in read-only mode. Andy and Savannah can tap squares as they happen, and a bingo will start the next round automatically.
-              </p>
-              <p class="wink">The center square is always free, because some rules should be in our favor.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="#bingo-boards">Open Boards</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Back To Games Hub</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <header class="atlas-banner atlas-width"><small>Road trip games</small>
+        <h1>Kid's Said It Bingo</h1><a href="carlsons-road-trip-games.html">All games ↗</a></header>
       <section id="bingo-boards" class="section section-card">
         <div class="container trip-bingo-layout">
           <article class="project-card trip-summary-card trip-bingo-summary-card">
@@ -71,6 +52,10 @@
             </div>
           </article>
 
+          <div id="players" class="segments">
+            <button aria-pressed="true">Andy</button>
+            <button aria-pressed="false">Savannah</button>
+          </div>
           <div class="trip-bingo-board-grid">
             <section class="project-card trip-bingo-board-shell">
               <div class="trip-bingo-board-header">
@@ -153,6 +138,12 @@
       let canManageBoards = false;
       let bingoState = null;
       const previewState = createKidsSaidItBingoPreviewState();
+      const players=document.getElementById("players");
+      players.onclick=e=>{
+        if(!e.target.matches("button"))return;
+        for(const button of players.children) button.setAttribute("aria-pressed",String(button===e.target));
+        players.nextElementSibling.classList.toggle("player-two", e.target===players.lastElementChild);
+      };
       const BINGO_LETTERS = ["B", "I", "N", "G", "O"];
 
       const renderBoard = ({ host, player, card = [], marks = [] }) => {
@@ -171,7 +162,7 @@
                 class="trip-bingo-cell ${isMarked ? "is-marked" : ""} ${isFree ? "is-free" : ""}"
                 type="button"
                 data-player="${escapeHtml(player)}"
-                data-index="${escapeHtml(index)}"
+                data-index="${escapeHtml(index)}" aria-pressed="${isMarked||isFree}"
                 ${isFree || !canManageBoards ? "disabled" : ""}
               >
                 <span>${escapeHtml(label)}</span>
@@ -266,6 +257,10 @@
         }
 
         nextRoundButton.disabled = true;
+        if(!confirm("Clear both players’ scores and start over?")) {
+          nextRoundButton.disabled = false;
+          return;
+        }
         resetBingoButton.disabled = true;
         statusText.textContent = "Resetting bingo back to zero...";
 

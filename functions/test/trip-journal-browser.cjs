@@ -18,9 +18,28 @@ async function run() {
     await page.route("**/firebase-storage.js",script(`
       export const deleteObject=0,getDownloadURL=0,getStorage=()=>({}),ref=0,uploadBytesResumable=0;`));
     await page.route("**/firebase-firestore.js",script(`
-      export const collection=(...a)=>a.at(-1),doc=()=>0,deleteDoc=0,getDocs=0,limit=()=>0,
+      export const collection=(...a)=>a.at(-1),doc=(...a)=>a.at(-1),deleteDoc=0,getDocs=0,limit=()=>0,
         orderBy=()=>0,query=a=>a,setDoc=0,serverTimestamp=()=>0,addDoc=(_,data)=>window.saved=data;
+      window.plates = ["Alabama","Minnesota"];
+      const snap=()=>({exists:()=>true,data:()=>({claimedStates:window.plates})});
+      export async function runTransaction(db,fn) {
+        let write;
+        const tx={get:async()=>snap(),set:(id,record)=>{write=record.claimedStates}};
+        let result=await fn(tx);
+        // Model a second phone committing between the transaction read and write.
+        if(window.concurrent){
+          window.plates.push(window.concurrent);
+          window.concurrent=null;
+          write=null;
+          result=await fn(tx);
+        }
+        if(write)window.plates=write;
+        window.notify(snap());
+        return result;
+      }
       export function onSnapshot(name,cb) {
+        if(name==="shared-states-game"){window.notify=cb;cb(snap());return ()=>{}}
+        if(name!=="events" && name!=="reactions")return ()=>{};
         const docs = [0,1,2].map(i=>({id:String(i),data:()=>({
           lat:i===2?null:44,lng:i===2?null:-92,subject:"family",person:i===2?"andy":"savannah",
           photoUrl:i===1?"images/family/max.png":"",eventType:"doing",content:"Test "+i,
@@ -52,6 +71,43 @@ async function run() {
     await page.click(".journal-nav a[href='#memories']");
     await page.waitForSelector(".trip-feed-shell.expanded");
     assert.equal(await page.locator(".trip-feed-item").count(),3);
+    await page.click("#sheet-toggle");
+    await page.click("#expand-route");
+    await page.click("#play-route");
+    await page.waitForSelector(".atlas-full .leaflet-popup");
+    await page.click("#expand-route");
+    await page.goto(origin+"/carlsons-road-trip-states.html");
+    await page.waitForSelector("#found-count:text-is('2')");
+    assert.equal(await page.locator("#hunt-map g").count(),51);
+    assert.equal(await page.locator("#plate-rack button").count(),51);
+    await page.fill("#find-state","D.C.");
+    assert.equal(await page.locator("#plate-rack button:visible").count(),1);
+    await page.click("#plate-rack [data-plate=DC]");
+    await page.waitForSelector("#found-count:text-is('3')");
+    await page.click("#hunt-feedback button");
+    await page.waitForSelector("#found-count:text-is('2')");
+    await page.fill("#find-state","");
+    await page.evaluate(()=>window.concurrent="Colorado");
+    await page.click("#plate-rack [data-plate=CO]");
+    assert.equal(await page.textContent("#found-count"),"3");
+    assert.equal(await page.evaluate(()=>window.plates.filter(n=>n==="Colorado").length),1);
+    await page.evaluate(()=>window.concurrent="Mississippi");
+    await page.click("#hunt-map [data-plate=KS] text",{force:true});
+    await page.waitForSelector("#found-count:text-is('5')");
+    assert.equal(await page.locator("#stamps .earned").count(),1);
+    await page.click("[data-filter=missing]");
+    assert.equal(await page.locator("#plate-rack button:visible").count(),46);
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth),390);
+    await page.setViewportSize({width:1280,height:900});
+    await page.click("[data-filter=all]");
+    assert.equal(await page.locator("#plate-rack button:visible").count(),51);
+    await page.route("**/js/auth-shared.js*",script(`
+      export const app={},db={},getKnownUserProfile=()=>null,getPersonFromEmail=()=>null;
+      export const hasSectionAccess=()=>false,initHeaderAuth=({onStateChange})=>onStateChange({user:null});`),{times:1});
+    await page.reload();
+    await page.waitForSelector("#hunt-status:text('View only')");
+    assert.equal(await page.locator("#plate-rack button:enabled").count(),0);
+    await page.setViewportSize({width:390,height:844});
     await page.addInitScript(()=>{
       navigator.geolocation.getCurrentPosition=(ok,fail,options)=>{
         window.cacheAge = options.maximumAge;
@@ -99,7 +155,7 @@ async function run() {
     assert.deepEqual(await page.evaluate(()=>[saved.locationSource,saved.lat]),["gps",43]);
     assert.equal(await page.evaluate(()=>document.body.scrollWidth),390);
     assert.deepEqual(errors,[]);
-    console.log("PASS grouped pins, filters, gallery, mobile memories, GPS, manual and skipped pins");
+    console.log("PASS cooperative plate collection, concurrent writes, route playback, grouped pins, filters, gallery, mobile memories, GPS, manual and skipped pins");
   } finally {await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,1109 @@
+/* The road atlas is shared only by the trip pages. */
+@media screen {
+  body:has(.journal-nav) {
+    --pine: #143f38;
+    --rust: #a94020;
+    --sand: #dfdaca;
+    --paper: #fffdf6;
+    background: #f5f2e8;
+    color: var(--pine);
+    font-family: system-ui, sans-serif;
+  }
+  body:has(.journal-nav) :is(.brand-sub, .header-nav, .site-footer, #add-plates-link) {
+    display: none !important;
+  }
+  body:has(.journal-nav) .site-header {
+    background: var(--paper);
+    box-shadow: none;
+    border-bottom: 1px solid var(--sand);
+  }
+  body:has(.journal-nav) .brand {
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+  body:has(.journal-nav) .nav-wrap {
+    justify-content: space-between;
+  }
+  .journal-nav {
+    background: var(--paper);
+    gap: clamp(0px, 1vw, 16px);
+  }
+  .journal-nav a:is(:hover, [aria-current]) {
+    background: #e1ebdf;
+  }
+  .atlas-width,
+  .journey-heading,
+  #trip-map-section .container,
+  .journal-nav + main .trip-games-layout,
+  .journal-nav + main .trip-bingo-layout {
+    width: min(94%, 1240px);
+    margin-inline: auto;
+  }
+  :is(.atlas-width, .atlas-banner, .atlas-panel, .hunt-tools, .hunt-layout, .dash-grid, .book-library),
+  :is(.atlas-width, .atlas-banner, .atlas-panel, .dash-grid, .book-library) * {
+    box-sizing: border-box;
+  }
+  .atlas-banner,
+  .book-library a {
+    position: relative;
+    color: #fff8e6;
+    background: #143f38 url(images/atlas-ridge.svg) right bottom / auto 100% no-repeat;
+    margin: 20px auto;
+    padding: 28px 32px;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 0 1px #0e382f,
+      0 6px 16px #2d3f2512;
+  }
+  .atlas-banner h1,
+  .atlas-panel h2,
+  .journal-nav + main h2 {
+    font-family: Fraunces, Georgia, serif;
+    letter-spacing: -0.03em;
+  }
+  .atlas-banner h1 {
+    font-size: clamp(30px, 4vw, 52px);
+    line-height: 1.05;
+    color: inherit;
+    margin: 6px 0;
+  }
+  .atlas-banner small,
+  .dash-grid small,
+  .book-library small,
+  .feed-date {
+    display: block;
+    text-transform: uppercase;
+    font: 750 11px/1.4 system-ui;
+    letter-spacing: 0.13em;
+    color: #ffcf8c;
+  }
+  .atlas-banner .subheadline,
+  .atlas-banner #trip-intro {
+    color: #f4e9d4;
+    font-size: 15px;
+  }
+  .atlas-banner a,
+  .atlas-banner #trip-record-links a {
+    display: inline-block;
+    color: white;
+    background: #113e37db;
+    padding: 9px 14px;
+    border: 1px solid #ffffff66;
+    border-radius: 24px;
+    text-decoration: none;
+    font-size: 14px;
+  }
+  .atlas-banner #trip-record-links .btn {
+    box-shadow: none;
+    min-width: 0;
+  }
+  .dash-grid,
+  .book-library {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.1fr;
+    gap: 14px;
+    margin-block: 16px;
+  }
+  .dash-grid > a,
+  .dash-grid > article,
+  .atlas-panel,
+  .journal-nav + main .project-card:not(.hidden),
+  .book-toolbar-card {
+    display: block;
+    padding: 20px;
+    border: 1px solid var(--sand);
+    background: var(--paper);
+    border-radius: 18px;
+    box-shadow: 0 3px 8px #39250b06;
+    color: var(--pine);
+    text-decoration: none;
+    min-width: 0;
+  }
+  .dash-grid small,
+  .feed-date {
+    color: var(--rust);
+    margin-bottom: 7px;
+  }
+  .dash-grid strong {
+    font:
+      700 22px/1.17 Georgia,
+      serif;
+  }
+  #dash-latest {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+  }
+  #dash-latest img {
+    width: 74px;
+    height: 74px;
+    object-fit: cover;
+    border-radius: 12px;
+  }
+  #dash-caption {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .dash-links {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .dash-links a {
+    font-size: 13px;
+    text-decoration: none;
+    color: var(--pine);
+  }
+  .dash-links b {
+    display: block;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .dash-links a:hover,
+  .dash-grid > a:hover {
+    color: var(--rust);
+  }
+  progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 9px;
+    border: none;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 11px;
+    background: #dfdfcf;
+    color: #ce5a2e;
+  }
+  progress::-webkit-progress-bar {
+    background: #dfdfcf;
+  }
+  progress::-webkit-progress-value {
+    background: #ce5a2e;
+    border-radius: 10px;
+  }
+  progress::-moz-progress-bar {
+    background: #ce5a2e;
+  }
+  .hunt-score {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .hunt-score strong {
+    font-size: 40px;
+    font-weight: 800;
+  }
+  #goal {
+    font-size: 15px;
+    color: #ffdd9d;
+    margin-left: 10px;
+  }
+  #hunt-progress {
+    width: min(380px, 90%);
+    background: #42645a;
+  }
+  #hunt-progress::-webkit-progress-bar {
+    background: #42645a;
+  }
+  #hunt-progress::-webkit-progress-value {
+    background: #ffb459;
+  }
+  .hunt-row,
+  .hunt-tools,
+  .segments,
+  #zoom,
+  #route-controls,
+  #day-strip {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .hunt-row,
+  .hunt-tools {
+    justify-content: space-between;
+  }
+  .hunt-tools {
+    margin-block: 15px;
+  }
+  #find-state {
+    width: min(46%, 440px);
+    min-width: 0;
+    background: var(--paper);
+    padding: 13px 18px;
+    border: 1px solid #bfc9b9;
+    border-radius: 14px;
+    font: inherit;
+  }
+  .segments,
+  #zoom {
+    background: #e6e7da;
+    border-radius: 14px;
+    padding: 4px;
+  }
+  body[data-page="trip-hunt"] main button,
+  .segments button,
+  #route-controls :is(button, select),
+  #day-strip button {
+    font: 650 14px/1.2 system-ui;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--pine);
+    padding: 12px 16px;
+    min-height: 42px;
+  }
+  #route-controls :is(button, select),
+  #day-strip button {
+    background: #ebefe5;
+  }
+  body[data-page="trip-hunt"] main button[aria-pressed="true"],
+  .segments button[aria-pressed="true"],
+  #day-strip button[aria-pressed="true"],
+  #route-controls #play-route {
+    background: var(--pine);
+    color: white;
+  }
+  .hunt-layout {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .atlas-panel {
+    margin-bottom: 16px;
+  }
+  .atlas-panel h2 {
+    font-size: 24px;
+    margin: 0;
+  }
+  #hunt-status,
+  #recent-plates,
+  #results {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 10px 0 0;
+  }
+  #recent-plates {
+    color: var(--rust);
+    font-weight: 700;
+  }
+  #hunt-viewport {
+    overflow: auto;
+    background: radial-gradient(#dedbca 1px, transparent 1px) 0 0/14px 14px;
+    border-radius: 12px;
+    margin: 10px 0;
+    max-height: 55vh;
+  }
+  #hunt-map {
+    display: block;
+    max-width: none;
+    width: 100%;
+    fill: #d8ded3;
+    stroke: #fffef5;
+    stroke-width: 1.7;
+    touch-action: pan-x pan-y;
+  }
+  #hunt-map text {
+    font: 800 17px system-ui;
+    stroke: none;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    fill: #324940;
+    pointer-events: none;
+  }
+  #hunt-map .collected {
+    fill: #277561;
+  }
+  #hunt-map .collected text {
+    fill: white;
+  }
+  #hunt-map .newest {
+    fill: #f2b749;
+  }
+  #hunt-map .newest text {
+    fill: #2b341d;
+  }
+  #hunt-map .dimmed {
+    opacity: 0.19;
+  }
+  #hunt-map .can-edit {
+    cursor: pointer;
+  }
+  #hunt-map .can-edit:hover {
+    stroke: #bb5725;
+    stroke-width: 3;
+  }
+  #insets,
+  #plate-rack,
+  #regions,
+  #stamps {
+    display: grid;
+    gap: 9px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 15px;
+  }
+  #insets {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #plate-rack {
+    overflow: auto;
+    max-height: clamp(390px, 61vh, 550px);
+    padding: 4px 5px 8px;
+    grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  }
+  body[data-page="trip-hunt"] main :is(#plate-rack, #insets) button {
+    position: relative;
+    min-width: 0;
+    background: #f4f3e9;
+    padding: 6px 1px;
+    border: 1px solid #b5beae;
+    box-shadow:
+      inset 0 0 0 3px #fff9,
+      0 2px 2px #34372513;
+  }
+  body[data-page="trip-hunt"] main :is(#plate-rack, #insets) button.collected {
+    background: #246452;
+    color: white;
+    border-color: #1e5949;
+  }
+  body[data-page="trip-hunt"] main :is(#plate-rack, #insets) button.newest {
+    background: #ffcd6d;
+    color: #213931;
+    border-color: #d3a042;
+  }
+  #plate-rack strong {
+    font: 800 26px/1.2 monospace;
+    letter-spacing: 1px;
+  }
+  #plate-rack span {
+    display: block;
+    font-size: 11px;
+    min-height: 26px;
+    align-content: center;
+  }
+  #plate-rack button:before,
+  #plate-rack button:after {
+    position: absolute;
+    top: 6px;
+    left: 7px;
+    content: "•";
+    opacity: 0.6;
+  }
+  #plate-rack button:after {
+    left: auto;
+    right: 7px;
+  }
+  #plate-rack button.collected:after {
+    content: "✓";
+    opacity: 1;
+    font-size: 12px;
+  }
+  #plate-rack button:enabled:hover,
+  #insets button:enabled:hover {
+    outline: 2px solid var(--rust);
+  }
+  #insets button.dimmed {
+    opacity: 0.25;
+  }
+  #plate-rack button:disabled,
+  #insets button:disabled {
+    cursor: default;
+  }
+  #regions {
+    gap: 20px;
+    font-size: 14px;
+  }
+  #regions b {
+    float: right;
+  }
+  #stamps {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  #stamps div {
+    text-align: center;
+    font-size: 12px;
+    color: #716f65;
+  }
+  #stamps b {
+    border: 2px dashed currentColor;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    margin: 4px auto 8px;
+    font: 800 19px monospace;
+  }
+  #stamps .earned {
+    color: var(--rust);
+    font-weight: 700;
+  }
+  #stamps .earned b {
+    background: #ffefd0;
+    box-shadow: 0 0 0 3px #ffefd0;
+    transform: rotate(-10deg);
+  }
+  #hunt-feedback:not([hidden]) {
+    position: fixed;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 18px;
+    background: var(--pine);
+    border-radius: 14px;
+    color: white;
+    z-index: 2500;
+    display: flex;
+    align-items: center;
+    max-width: 90%;
+    width: max-content;
+  }
+  body[data-page="trip-hunt"] main #hunt-feedback button {
+    color: #ffcc7a;
+  }
+  #route-controls {
+    clear: both;
+    margin: 8px 0;
+    flex-wrap: wrap;
+  }
+  #route-controls[hidden] {
+    display: none;
+  }
+  #route-position {
+    font-size: 12px;
+  }
+  #expand-route {
+    margin-left: auto;
+  }
+  .atlas-full {
+    overflow: hidden;
+  }
+  .atlas-full #trip-map-section {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: var(--paper);
+    padding: 0;
+    transform: none;
+    overflow: auto;
+  }
+  .atlas-full #trip-map-section .trip-section-grid {
+    width: 100%;
+    display: block;
+  }
+  .atlas-full #trip-map {
+    height: calc(100dvh - 136px);
+  }
+  .atlas-full #trip-map-section .trip-feed-shell {
+    display: none;
+  }
+  #day-strip {
+    margin: 10px 0;
+    overflow: auto;
+  }
+  #day-strip button {
+    flex: none;
+  }
+  .feed-date {
+    margin: 12px 0 0;
+  }
+  .book-library {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 0;
+  }
+  .book-library a {
+    margin: 0;
+    color: white;
+    text-decoration: none;
+    font: 700 22px Georgia;
+    padding: 22px;
+  }
+  .book-library a:first-child {
+    background-color: #a34c26;
+    background-image: linear-gradient(90deg, #a34c26 15%, transparent), url(images/atlas-ridge.svg);
+  }
+  .book-library small {
+    margin-bottom: 8px;
+  }
+  #image-preview {
+    display: flex;
+    gap: 8px;
+  }
+  #image-preview img {
+    width: 28%;
+    max-width: 112px;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 12px;
+  }
+  #trip-log-quick-picks:not([open]) {
+    display: block;
+  }
+  #trip-log-quick-picks.hidden,
+  #trip-log-type {
+    display: none !important;
+  }
+  #trip-log-quick-picks summary {
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #moment-types button,
+  #players button {
+    flex: 1;
+  }
+  #trip-log-panel .trip-log-form {
+    gap: 16px;
+  }
+  #trip-log-content {
+    min-height: 80px;
+  }
+  .journal-nav + main .trip-games-layout:not(:has(#trip-games-grid)) {
+    grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr);
+  }
+  .journal-nav + main .trip-stat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .journal-nav + main .trip-stat-chip {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    background: #eff1e6;
+    border: none;
+    border-radius: 12px;
+    display: grid;
+    gap: 0;
+    padding: 10px;
+  }
+  .journal-nav + main .trip-stat-chip strong {
+    font: 700 28px/1.15 Georgia;
+    color: var(--pine);
+  }
+  .journal-nav + main .trip-stat-chip:nth-child(3) {
+    background: #ffebd8;
+  }
+  .journal-nav + main .project-card::before {
+    display: none;
+  }
+  #trip-games-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #trip-games-grid .trip-game-tile {
+    box-sizing: border-box;
+    min-height: 0;
+    border-top: 5px solid #387769;
+  }
+  #trip-games-grid .trip-game-tile:nth-child(even) {
+    border-color: #dc8142;
+  }
+  #trip-games-grid .trip-game-tile h3 {
+    font: 700 23px Georgia;
+  }
+  #trip-games-grid .trip-game-tile[data-game="shared-states-game"] {
+    order: -1;
+    background: #fff3d5;
+  }
+  #players {
+    display: none;
+  }
+  .trip-game-win-button img {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 8px;
+  }
+  .trip-scavenger-actions .trip-scavenger-toggle,
+  .trip-game-win-button {
+    min-height: 46px;
+  }
+  .trip-scavenger-actions .trip-scavenger-toggle.is-found {
+    background: var(--pine);
+    color: white;
+  }
+  .trip-scavenger-toggle.is-found:before {
+    content: "✓ ";
+  }
+  .journal-nav + main .trip-bingo-cell.is-marked {
+    background: #195749;
+    color: #fff;
+  }
+  .journal-nav + main .trip-bingo-cell.is-free {
+    background: #ffcd6d;
+    color: var(--pine);
+  }
+  .journal-nav + main .trip-bingo-cell {
+    min-width: 0;
+    padding: 5px;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  #photo-proof-board .photo-proof-form {
+    margin-top: 15px;
+  }
+}
+@media screen and (max-width: 970px) {
+  .atlas-banner,
+  .book-library a {
+    background-size: auto 85%;
+    background-position: right -55px bottom;
+  }
+  .atlas-banner {
+    background-image:
+      linear-gradient(90deg, #143f38 10%, #143f3899 56%, transparent), url(images/atlas-ridge.svg);
+  }
+  .hunt-layout,
+  .journal-nav + main .trip-games-layout:not(:has(#trip-games-grid)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .journal-nav + main .trip-games-layout:not(:has(#trip-games-grid)) {
+    gap: 14px;
+  }
+  #plate-rack {
+    max-height: none;
+  }
+  #stamps {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #regions,
+  #trip-games-grid,
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-grid > article {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .dash-grid > article small {
+    width: 24%;
+    margin: 0;
+  }
+  .dash-links {
+    flex: 1;
+    justify-content: space-evenly;
+  }
+}
+@media screen and (max-width: 800px) {
+  .journal-nav {
+    gap: 0;
+  }
+  .journal-nav a {
+    padding: 14px 3px;
+    font-size: clamp(11px, 3.1vw, 14px);
+  }
+  .atlas-banner,
+  .journey-heading.atlas-banner {
+    margin: 10px auto;
+    padding: 16px;
+    border-radius: 16px;
+    background-position: right -95px bottom;
+  }
+  .atlas-banner h1 {
+    font-size: 27px;
+  }
+  .atlas-banner small,
+  .dash-grid small {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .atlas-banner #trip-record-links a,
+  .atlas-banner a {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .atlas-panel,
+  .journal-nav + main .project-card:not(.hidden),
+  .dash-grid > a,
+  .dash-grid > article {
+    padding: 12px;
+  }
+  .dash-grid,
+  .book-library {
+    gap: 8px;
+    margin-block: 10px;
+  }
+  .dash-grid strong {
+    font-size: 17px;
+  }
+  #dash-latest {
+    gap: 6px;
+  }
+  #dash-latest img {
+    width: 40px;
+    height: 50px;
+  }
+  .dash-links a {
+    font-size: 12px;
+  }
+  .dash-links b {
+    font-size: 17px;
+  }
+  #route-position {
+    display: none;
+  }
+  #route-controls {
+    gap: 4px;
+  }
+  #route-controls :is(button, select) {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+  #trip-map-section .trip-feed-shell.expanded {
+    height: calc(100dvh - 200px - env(safe-area-inset-bottom));
+  }
+  #players {
+    display: flex;
+  }
+  .journal-nav + main .trip-bingo-board-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trip-bingo-board-grid:not(.player-two) section:last-child,
+  .trip-bingo-board-grid.player-two section:first-child {
+    display: none !important;
+  }
+  .journal-nav + main .trip-bingo-board {
+    gap: 3px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .journal-nav + main .trip-bingo-cell {
+    padding: 2px;
+    min-height: 72px;
+    border-radius: 8px;
+  }
+  .journal-nav + main .trip-bingo-cell span {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .book-library {
+    grid-template-columns: 1fr;
+  }
+  .book-library a {
+    font-size: 18px;
+    padding: 16px;
+  }
+}
+@media screen and (max-width: 560px) {
+  .hunt-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 10px 0;
+  }
+  #find-state {
+    width: 100%;
+  }
+  .hunt-tools button {
+    flex: 1;
+  }
+  .atlas-panel h2 {
+    font-size: 19px;
+  }
+  body[data-page="trip-hunt"] main #zoom button {
+    padding: 8px 10px;
+    min-height: 36px;
+  }
+  #insets {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  #plate-rack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #trip-games-grid {
+    grid-template-columns: 1fr;
+  }
+  #portraits {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .hunt-score strong {
+    font-size: 30px;
+  }
+  #goal {
+    font-size: 13px;
+    margin: 0;
+  }
+  .journal-nav + main .trip-stat-chip {
+    padding: 7px;
+  }
+  .journal-nav + main .trip-stat-chip .small-note {
+    font-size: 11px;
+  }
+  .journal-nav + main .trip-scavenger-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .journal-nav + main .trip-scavenger-actions {
+    display: flex;
+  }
+  .journal-nav + main .trip-scavenger-toggle {
+    flex: 1;
+  }
+}
+#daily-highlights summary img {
+  width: 40px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+#backseat-quotes summary {
+  cursor: pointer;
+  color: var(--pine);
+  font-weight: bold;
+  padding: 10px 0;
+}
+#backseat-quotes blockquote {
+  margin: 8px;
+  padding: 12px;
+  border-left: 3px solid var(--rust);
+  font: 18px Georgia;
+}
+.book-page {
+  box-sizing: border-box;
+}
+.atlas-chapter header {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.atlas-chapter h2 {
+  font: 700 24px Georgia;
+  margin: 0;
+}
+.chapter-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.chapter-cards .book-entry-card {
+  padding: 10px;
+  gap: 5px;
+  align-content: start;
+  box-sizing: border-box;
+  break-inside: avoid;
+}
+.chapter-cards :is(.book-entry-caption, .book-entry-meta) {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  font-size: 12px;
+}
+.chapter-cards .book-entry-photo {
+  margin: 0;
+  min-height: 0;
+  height: 100px;
+}
+.chapter-cards .book-entry-tags {
+  display: none;
+}
+.chapter-cards .book-entry-title {
+  font-size: 16px;
+}
+.chapter-cards .book-entry-photos {
+  display: flex;
+}
+.chapter-cards .book-entry-photo {
+  flex: 1;
+}
+@media screen and (max-width: 760px) {
+  .chapter-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chapter-cards .book-entry-photo {
+    height: 180px;
+  }
+}
+@media print {
+  .book-root {
+    display: block;
+  }
+  .book-root .book-page {
+    padding: 0.18in;
+    overflow: visible;
+  }
+  .chapter-cards .book-entry-photo {
+    height: 76px;
+  }
+  .chapter-cards .book-entry-card {
+    padding: 6px;
+    gap: 3px;
+  }
+  .chapter-cards .book-entry-caption {
+    font-size: 10px;
+  }
+}
+@media print {
+  .book-root .book-cover {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .book-cover-photo-grid,
+  .book-cover-photo-column {
+    height: 6.5in;
+  }
+  .book-root .book-cover-photo-grid > * {
+    min-width: 0;
+    min-height: 0;
+  }
+  .book-cover-photo-column {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .book-cover-copy {
+    gap: 10px;
+  }
+  .book-cover-title {
+    font-size: 32px;
+  }
+  .book-cover-stat,
+  .book-cover-quote {
+    padding: 8px;
+  }
+  .chapter-cards {
+    gap: 6px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .chapter-cards .book-entry-topline {
+    font-size: 9px;
+  }
+  .chapter-cards :is(.book-entry-title, .book-entry-meta) {
+    display: inline;
+    font-size: 11px;
+  }
+  .chapter-cards .book-entry-photo {
+    height: 82px;
+    min-width: 0;
+  }
+}
+@media screen {
+  .photo-proof-image {
+    cursor: zoom-in;
+  }
+  #photo-proof-gallery .photo-proof-group {
+    background: var(--paper);
+    border-color: var(--sand);
+    box-shadow: none;
+  }
+  #photo-proof-gallery .trip-empty-card {
+    background: #f4f1e6;
+    box-shadow: none;
+  }
+  .trip-feed-actions .pin-link {
+    border: 0;
+    color: var(--pine);
+    font-weight: 600;
+    background: #e1ebdf;
+    border-radius: 20px;
+    padding: 10px;
+    cursor: pointer;
+  }
+  .atlas-banner a:hover {
+    background: #0d3028;
+  }
+  .atlas-full #trip-map-section {
+    scroll-margin-top: 0;
+  }
+  .atlas-full #trip-map-section .trip-map-shell {
+    padding: 6px;
+  }
+  .atlas-full #trip-map-section #trip-map {
+    height: calc(100dvh - 133px);
+    min-height: 140px;
+  }
+  .book-library a:first-child {
+    background-image: linear-gradient(90deg, #96421f 10%, #96421f33), url(images/atlas-ridge.svg);
+    background-size:
+      100% 100%,
+      auto 100%;
+    background-position:
+      left,
+      right bottom;
+  }
+  #hunt-viewport svg {
+    min-width: 100%;
+  }
+  .hunt-row label {
+    font-size: 13px;
+  }
+  .hunt-layout .atlas-panel h2 {
+    line-height: 1.2;
+  }
+  #hunt-status {
+    min-height: 24px;
+  }
+  #hunt-map g.newest path {
+    stroke: #954422;
+    stroke-width: 2;
+  }
+  #trip-log-panel .trip-log-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+  }
+  #trip-log-panel .form-actions {
+    gap: 8px;
+  }
+  #trip-log-panel .form-actions a:last-child {
+    display: none;
+  }
+  .trip-feed-actions .trip-delete-button {
+    min-height: 40px;
+  }
+  .trip-feed-shell .trip-feed-actions {
+    flex-wrap: wrap;
+  }
+}
+@media screen and (max-width: 800px) {
+  .hunt-layout:has(#plate-rack:not(:empty)) {
+    align-items: start;
+  }
+  .hunt-tools:has(input:not(:placeholder-shown)) + .hunt-layout .atlas-panel:last-child {
+    order: -1;
+  }
+  .hunt-tools:has(input:not(:placeholder-shown)) + .hunt-layout #plate-rack {
+    max-height: 34vh;
+  }
+  #trip-record-links {
+    overflow-wrap: anywhere;
+  }
+}
+.html2pdf__container .book-root {
+  display: block;
+}
+.html2pdf__container .book-page {
+  width: 11in;
+  min-height: 8.49in;
+  break-after: page;
+  margin: 0;
+  padding: 18px;
+}
+.html2pdf__container .book-page:last-child {
+  break-after: auto;
+}
+.html2pdf__container .chapter-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.html2pdf__container .chapter-cards .book-entry-photo {
+  min-width: 0;
+  height: 82px;
+}
+.html2pdf__container .chapter-cards .book-entry-card {
+  gap: 3px;
+  padding: 6px;
+}
+.html2pdf__container .chapter-cards .book-entry-caption {
+  font-size: 10px;
+}

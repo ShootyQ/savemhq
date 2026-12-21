@@ -11,7 +11,8 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-log">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -29,8 +30,12 @@
 
             <form id="road-trip-log-form" class="trip-log-form">
               <div class="trip-log-field">
-                <label for="trip-log-type">What kind of moment is it?</label>
-                <select id="trip-log-type" name="eventType" required>
+                <div id="moment-types" class="segments" role="group" aria-label="Memory type">
+                  <button type="button" value="kid-said">Quote</button>
+                  <button type="button" value="song">Song</button>
+                  <button type="button" value="doing">Activity</button>
+                </div>
+                <select hidden id="trip-log-type" name="eventType" required>
                   <option value="kid-said">Talking</option>
                   <option value="song">Singing</option>
                   <option value="doing">What We're Doing</option>
@@ -58,11 +63,12 @@
               <div class="trip-log-field">
                 <label for="trip-log-photo">Attach pictures</label>
                 <input id="trip-log-photo" class="trip-text-input" type="file" accept="image/*" multiple />
+                <div id="image-preview"></div>
                 <p id="trip-log-photo-note" class="small-note">Optional. Add up to 3 photos. The first photo can appear on the map pin.</p>
               </div>
 
-              <div id="trip-log-quick-picks" class="trip-inline-note trip-quick-pick-shell">
-                <strong>Complaint quick picks</strong>
+              <details id="trip-log-quick-picks" class="trip-inline-note trip-quick-pick-shell">
+                <summary>Common backseat quotes</summary>
                 <span class="small-note">Tap one to drop a classic road-trip complaint into the box, then tweak it if needed.</span>
                 <div class="trip-quick-pick-grid" role="group" aria-label="Common road trip complaints">
                   <button class="trip-quick-pick-button" type="button" data-phrase="I'm bored.">I'm bored.</button>
@@ -76,7 +82,7 @@
                   <button class="trip-quick-pick-button" type="button" data-phrase="I dropped it.">I dropped it.</button>
                   <button class="trip-quick-pick-button" type="button" data-phrase="Can we stop?">Can we stop?</button>
                 </div>
-              </div>
+              </details>
 
               <fieldset id="pin-field">
                 <legend>Map location</legend>
@@ -206,6 +212,17 @@
 
       const getSelectedPhotos = () => Array.from(photoInput.files || []);
 
+      const preview = document.getElementById("image-preview");
+      function refreshPreview(){
+        for(const img of preview.children)URL.revokeObjectURL(img.src);
+        preview.replaceChildren(...getSelectedPhotos().slice(0,3).map(file=>{
+          const img = new Image();
+          img.alt=file.name;
+          img.src=URL.createObjectURL(file);
+          return img;
+        }));
+      }
+      photoInput.addEventListener("change", refreshPreview);
       const updatePhotoNote = () => {
         const selectedPhotos = getSelectedPhotos();
 
@@ -219,7 +236,14 @@
 
       const currentEventTypeMeta = () => EVENT_TYPE_META[String(eventTypeSelect.value || "kid-said").trim().toLowerCase()] || EVENT_TYPE_META["kid-said"];
 
+      const types=document.getElementById("moment-types");
+      types.onclick=e=>{
+        if(!e.target.matches("button"))return;
+        eventTypeSelect.value=e.target.value;
+        syncFormMode();
+      };
       const syncFormMode = () => {
+        for(const button of types.children)button.setAttribute("aria-pressed",String(button.value===eventTypeSelect.value));
         const meta = currentEventTypeMeta();
         contentLabel.textContent = meta.contentLabel;
         contentInput.placeholder = meta.placeholder;
@@ -306,6 +330,7 @@
           });
 
           form.reset();
+          refreshPreview();
           picker.reset();
           showSelection();
           eventTypeSelect.value = "kid-said";
