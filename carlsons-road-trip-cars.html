@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Car Brand Collector · Carlson road trip</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="trip-journal.css" />
+    <link rel="stylesheet" href="trip-atlas.css" />
+    <link rel="stylesheet" href="trip-cars.css" />
+    <script type="module" src="js/trip-shell.js?v=atlas"></script>
+  </head>
+  <body data-page="trip-hunt">
+    <a class="skip-link" href="#main-content">Skip to collection</a>
+    <div id="site-header-root"></div>
+    <main id="main-content" class="atlas-width">
+      <header class="atlas-banner">
+        <small>Team Carlson &nbsp; / &nbsp; U.S. market</small>
+        <h1>Car Brand Collector</h1>
+        <div class="hunt-score">
+          <strong id="count">—</strong> <span id="total"></span> <span id="goal"></span>
+        </div>
+        <progress id="hunt-progress" aria-label="Car brands found"></progress>
+      </header>
+      <div class="car-summary">
+        <strong id="rare-count">★ Rare finds</strong>
+        <span id="last-find"></span>
+        <a href="carlsons-road-trip-states.html">Plate hunt →</a>
+      </div>
+      <div class="hunt-tools">
+        <input
+          type="search"
+          id="brand-search"
+          aria-label="Search car brands"
+          placeholder="Search brands, e.g. Chevy or VW"
+          autocomplete="off"
+        />
+        <div class="segments" id="brand-filters" role="group" aria-label="Filter brands">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="missing" aria-pressed="false">Missing</button>
+          <button data-filter="found" aria-pressed="false">Found</button>
+          <button data-filter="rare" aria-pressed="false">★ Rare</button>
+        </div>
+      </div>
+      <div class="hunt-row">
+        <span id="board-status" role="status">Connecting to the family collection…</span>
+        <span id="result-count"></span>
+      </div>
+      <div id="garage"></div>
+      <p id="empty" hidden>No matching brands. <button>Show all</button></p>
+      <section class="atlas-panel">
+        <h2>Family badges</h2>
+        <div id="stamps"></div>
+        <p>
+          Count each brand once, no matter who spots it. This trip’s list covers selected brands selling new
+          cars, SUVs, vans and pickups in the U.S. Stars mark bonus finds.
+        </p>
+      </section>
+      <div id="hunt-feedback" role="status" hidden><span></span><button hidden>Undo</button></div>
+    </main>
+    <script type="module" src="js/trip-cars.js"></script>
+  </body>
+</html>

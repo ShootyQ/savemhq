@@ -4,6 +4,8 @@ import {
   subscribeToScavengerHunt,
   subscribeToSharedStatesGame,
 } from "./road-trip-games-shared.js?v=atlas";
+import { watchBrands } from "./trip-brand-store.js";
+import { brands } from "./trip-brand-catalog.js";
 import { tripDay } from "./trip-journal.js";
 const $ = (id) => document.getElementById(id);
 
@@ -29,6 +31,14 @@ export function dashboard(archive) {
     $("dash-progress").value = n;
     return n + " / 51 · " + (51 - n) + " left";
   });
+  watchBrands(
+    (ids) => {
+      $("dash-car-progress").max = brands.length;
+      $("dash-car-progress").value = ids.length;
+      $("dash-cars").textContent = ids.length + " / " + brands.length + " · " + (brands.length - ids.length) + " left";
+    },
+    () => ($("dash-cars").textContent = "Unavailable"),
+  );
   const wins = (s) => (s.andyWins || 0) + " – " + (s.savannahWins || 0);
   score("dash-bingo", subscribeToKidsSaidItBingo, wins);
   score("dash-alphabet", subscribeToAlphabetGame, wins);

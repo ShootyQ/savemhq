@@ -21,23 +21,33 @@ async function run() {
       export const collection=(...a)=>a.at(-1),doc=(...a)=>a.at(-1),deleteDoc=0,getDocs=0,limit=()=>0,
         orderBy=()=>0,query=a=>a,setDoc=0,serverTimestamp=()=>0,addDoc=(_,data)=>window.saved=data;
       window.plates = ["Alabama","Minnesota"];
+      window.cars = ["ford"];
+      const carSnap=()=>({exists:()=>true,data:()=>({brandIds:window.cars})});
       const snap=()=>({exists:()=>true,data:()=>({claimedStates:window.plates})});
       export async function runTransaction(db,fn) {
         let write;
-        const tx={get:async()=>snap(),set:(id,record)=>{write=record.claimedStates}};
+        let cars=false;
+        const tx={get:async id=>(cars=id==="car-brand-collector")?carSnap():snap(),
+          set:(id,record)=>{write=cars?record.brandIds:record.claimedStates}};
         let result=await fn(tx);
         // Model a second phone committing between the transaction read and write.
         if(window.concurrent){
-          window.plates.push(window.concurrent);
+          (cars?window.cars:window.plates).push(window.concurrent);
           window.concurrent=null;
           write=null;
           result=await fn(tx);
+        }
+        if(cars){
+          if(write)window.cars=write;
+          window.carNotify(carSnap());
+          return result;
         }
         if(write)window.plates=write;
         window.notify(snap());
         return result;
       }
       export function onSnapshot(name,cb) {
+        if(name==="car-brand-collector"){window.carNotify=cb;cb(carSnap());return ()=>{}}
         if(name==="shared-states-game"){window.notify=cb;cb(snap());return ()=>{}}
         if(name!=="events" && name!=="reactions")return ()=>{};
         const docs = [0,1,2].map(i=>({id:String(i),data:()=>({
@@ -72,6 +82,7 @@ async function run() {
     await page.waitForSelector(".trip-feed-shell.expanded");
     assert.equal(await page.locator(".trip-feed-item").count(),3);
     await page.click("#sheet-toggle");
+    await page.waitForSelector("#dash-cars:text('1 / 46')");
     await page.click("#expand-route");
     await page.click("#play-route");
     await page.waitForSelector(".atlas-full .leaflet-popup");
@@ -108,6 +119,31 @@ async function run() {
     await page.waitForSelector("#hunt-status:text('View only')");
     assert.equal(await page.locator("#plate-rack button:enabled").count(),0);
     await page.setViewportSize({width:390,height:844});
+    await page.goto(origin+"/carlsons-road-trip-games.html");
+    await page.click('[data-game="car-brand-collector"] a');
+    await page.waitForSelector("#count:text-is('1')");
+    assert.equal(await page.locator("#garage button").count(),46);
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth),390);
+    await page.fill("#brand-search","Chevy");
+    assert.equal(await page.locator("#garage button:visible").count(),1);
+    await page.evaluate(()=>window.concurrent="chevrolet");
+    await page.click("[data-id=chevrolet]");
+    assert.deepEqual(await page.evaluate(()=>window.cars),["ford","chevrolet"]);
+    await page.fill("#brand-search","");
+    await page.click("[data-filter=rare]");
+    await page.evaluate(()=>window.concurrent="volkswagen");
+    await page.click("[data-id=ferrari]");
+    await page.waitForSelector("#count:text-is('4')");
+    await page.click("#hunt-feedback button");
+    assert.deepEqual(await page.evaluate(()=>window.cars),["ford","chevrolet","volkswagen"]);
+    await page.click("[data-filter=found]");
+    assert.equal(await page.locator("#garage button:visible").count(),3);
+    await page.route("**/js/auth-shared.js*",script(`
+      export const app={},db={},getKnownUserProfile=()=>null,getPersonFromEmail=()=>null;
+      export const hasSectionAccess=()=>false,initHeaderAuth=({onStateChange})=>onStateChange({user:null});`),{times:1});
+    await page.reload();
+    await page.waitForSelector("#board-status:text('View only')");
+    assert.equal(await page.locator("#garage button:enabled").count(),0);
     await page.addInitScript(()=>{
       navigator.geolocation.getCurrentPosition=(ok,fail,options)=>{
         window.cacheAge = options.maximumAge;
@@ -155,7 +191,7 @@ async function run() {
     assert.deepEqual(await page.evaluate(()=>[saved.locationSource,saved.lat]),["gps",43]);
     assert.equal(await page.evaluate(()=>document.body.scrollWidth),390);
     assert.deepEqual(errors,[]);
-    console.log("PASS cooperative plate collection, concurrent writes, route playback, grouped pins, filters, gallery, mobile memories, GPS, manual and skipped pins");
+    console.log("PASS cooperative car and plate collections, concurrent writes, route playback, grouped pins, filters, gallery, mobile memories, GPS, manual and skipped pins");
   } finally {await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
