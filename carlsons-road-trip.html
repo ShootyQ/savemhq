@@ -15,18 +15,30 @@
       crossorigin=""
     />
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-hub">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <div class="journey-heading">
+      <div class="journey-heading atlas-banner">
         <div><small id="trip-tagline">December 20, 2026</small>
-        <h1>Carlson road trip</h1><span id="trip-intro"></span></div>
-        <div id="trip-record-links"><a href="?trip=carlsons-insane-road-trip-2026">Previous trip ↗</a></div>
+        <h1>The Carlson road trip</h1><span id="trip-intro"></span></div>
+        <div id="trip-record-links"><a href="?trip=carlsons-insane-road-trip-2026">Previous trip</a></div>
       </div>
+      <section class="dash-grid atlas-width" data-current-trip>
+        <a id="dash-latest" href="#memories"><img hidden alt=""><div><small id="dash-count">Latest memory</small><strong id="dash-caption">Loading…</strong></div></a>
+        <a href="carlsons-road-trip-states.html" class="dash-plates"><small>Family plate hunt</small><strong id="dash-plates">Checking plates…</strong><progress id="dash-progress" max="51" aria-label="Family collection"></progress></a>
+        <article><small>Andy &amp; Savannah · Live scores</small>
+          <div class="dash-links">
+            <a href="carlsons-kids-said-it-bingo.html">Bingo<b id="dash-bingo">—</b></a>
+            <a href="carlsons-alphabet-game.html">Alphabet<b id="dash-alphabet">—</b></a>
+            <a href="carlsons-road-trip-scavenger-hunt.html">Hunt<b id="dash-hunt">—</b></a>
+          </div>
+        </article>
+      </section>
       <section id="trip-map-section" class="section section-card">
         <div class="container trip-section-grid">
           <article class="project-card trip-map-shell">
@@ -58,12 +70,21 @@
               </div>
             </details>
             <p id="trip-map-status" role="status">Loading memories…</p>
+            <div id="route-controls">
+              <select id="route-day" aria-label="Playback day"><option>All days</option></select>
+              <button id="prev-stop" aria-label="Previous stop">‹</button>
+              <button id="play-route">▶ Play</button>
+              <button id="next-stop" aria-label="Next stop">›</button>
+              <span id="route-position"></span>
+              <button id="expand-route">Full map</button>
+            </div>
             <div id="trip-map" class="trip-map-frame" role="application" aria-label="Road trip map"></div>
           </article>
 
           <aside class="project-card trip-feed-shell">
             <button id="sheet-toggle" type="button" aria-expanded="false">Memories ↑</button>
             <h2>Memories</h2>
+            <div id="day-strip" aria-label="Browse memories by day"></div>
             <p id="trip-feed-status" class="small-note"></p>
             <div id="trip-feed-list" class="trip-feed-list" aria-live="polite">
               <article class="trip-empty-card">
@@ -82,6 +103,7 @@
     </main>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script type="module">
+      import { dashboard, latest, journey } from "./js/trip-dashboard.js";
       import { tripDay, pinGroups } from "./js/trip-journal.js";
       import { hasSectionAccess, initHeaderAuth } from "./js/auth-shared.js";
       import { initHeaderShell } from "./js/header-shell.js";
@@ -452,6 +474,7 @@
             const isDeleting = deletingEventId && deletingEventId === event.id;
 
             return `
+              ${index===0 || tripDay(event.createdAt)!==tripDay(events[index-1].createdAt) ? `<h3 class="feed-date">${event.createdAt?.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})||"Undated"}</h3>` : ""}
               <article class="trip-feed-item" data-feed-index="${index}">
                 <div class="trip-feed-topline">
                   <div class="trip-feed-subject">
@@ -469,6 +492,7 @@
                   </div>
                   <div class="trip-feed-actions">
                     <span class="small-note">${escapeHtml(event.createdLabel)}</span>
+                    ${map && Number.isFinite(event.lat) && Number.isFinite(event.lng) ? `<button class="pin-link" data-stop="${escapeHtml(event.id)}">View pin</button>` : ""}
                     ${showDelete ? `<button class="trip-delete-button" type="button" data-event-id="${escapeHtml(event.id)}" ${isDeleting ? "disabled" : ""}>${isDeleting ? "Deleting..." : "Delete"}</button>` : ""}
                   </div>
                 </div>
@@ -564,6 +588,8 @@
         if (resetFeed) hasCenteredOnPins = false;
         renderFeed(events);
         renderMapMarkers(events);
+        timeline?.(events,allEvents);
+        for (const b of document.querySelectorAll("#day-strip button")) b.setAttribute("aria-pressed",String(b.dataset.day===date.value));
         scheduleMapRefresh();
         if (!map) return;
         mapStatus.textContent = events.length
@@ -574,6 +600,9 @@
       initHeaderShell();
       initRevealMotion();
       initializeMap();
+      dashboard(ROAD_TRIP_IS_ARCHIVED);
+      const timeline = map ? journey(map,markerPopupHtml) : null;
+      if (!map) document.getElementById("route-controls").hidden=true;
 
       tripFeedList.addEventListener("click", async (event) => {
         if (ROAD_TRIP_IS_ARCHIVED) return;
@@ -719,6 +748,16 @@
       subscribeToRoadTripEvents({
         onData: (events) => {
           allEvents = events;
+          latest(events);
+          const strip = document.getElementById("day-strip");
+          const days = [...new Set(events.map(e=>tripDay(e.createdAt)).filter(Boolean))];
+          strip.replaceChildren(...["",...days].map(day=>{
+            const button=document.createElement("button");
+            button.textContent=day?day.slice(5).replace("-","/"):"All days";
+            button.dataset.day=day;
+            button.onclick=()=>{date.value=day;applyFilters()};
+            return button;
+          }));
           syncReactionSubscriptions();
           refreshFromFilters();
         },

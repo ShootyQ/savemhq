@@ -10,14 +10,15 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-games">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <div class="journey-heading"><div>
+      <div class="journey-heading atlas-banner"><div>
         <small>In the car</small><h1>Road trip games</h1>
         <p class="subheadline">Pick up where you left off.</p>
       </div></div>
@@ -184,7 +185,7 @@
                 : escapeHtml(game.scoreboardLabel);
 
             return `
-              <article class="project-card trip-game-card trip-game-tile ${game.isLive ? "is-live" : "is-soon"}">
+              <article data-game="${game.id}" class="project-card trip-game-card trip-game-tile ${game.isLive ? "is-live" : "is-soon"}">
                 <div class="trip-game-tile-copy">
                   <span class="trip-category-badge ${game.isLive ? "" : "is-stop"}">${escapeHtml(game.badge)}</span>
                   <h3>${escapeHtml(game.title)}</h3>
@@ -195,7 +196,7 @@
                   <p class="small-note">${summaryLabel}</p>
                 </div>
                 <div class="trip-game-tile-action">
-                  ${ROAD_TRIP_IS_ARCHIVED ? "" : game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Play ${escapeHtml(game.title)} →</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
+                  ${ROAD_TRIP_IS_ARCHIVED ? "" : game.href ? `<a class="btn btn-primary" href="${escapeHtml(game.href)}">Open →</a>` : `<span class="small-note">Tile reserved for the next game.</span>`}
                 </div>
               </article>
             `;

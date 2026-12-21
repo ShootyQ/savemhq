@@ -2,349 +2,71 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shared States Game | SavemHQ</title>
-    <meta
-      name="description"
-      content="Shared family road trip states game with one common board showing which states are already claimed."
-    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Family plate hunt · Carlson road trip</title>
     <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <link rel="stylesheet" href="trip-journal.css" />
+    <link rel="stylesheet" href="trip-atlas.css" />
+    <script type="module" src="js/trip-shell.js?v=atlas"></script>
   </head>
-  <body data-page="road-trip-games">
+  <body data-page="trip-hunt">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
-
-    <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Game Five</p>
-            <h1>Shared States Game</h1>
-            <p class="subheadline">
-              One family states list for the road trip, with every pick landing in the same board instantly.
-            </p>
-            <div class="hero-surface">
-              <p class="intro">
-                This is separate from the main competition board. It is just a live road-trip game where Andy and Savannah can build one shared family board together.
-              </p>
-              <p class="wink">If a state is already picked, it is simply marked as claimed for the family.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="#shared-states-board">Open States Board</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Back To Games Hub</a>
+    <main id="main-content" class="atlas-width">
+      <header class="atlas-banner">
+        <small>Team Carlson &nbsp; / &nbsp; 50 states + D.C.</small>
+        <h1>License plate hunt</h1>
+        <div class="hunt-score"><strong id="found-count">—</strong> / 51 <span id="goal"></span></div>
+        <progress id="hunt-progress" max="51" aria-label="States found"></progress>
+      </header>
+      <div class="hunt-tools">
+        <input
+          id="find-state"
+          type="search"
+          placeholder="Find a state or code…"
+          aria-label="Search by state or postal code"
+          autocomplete="off"
+        />
+        <div class="segments" id="hunt-filters" role="group" aria-label="Show plates">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="found" aria-pressed="false">Found</button>
+          <button data-filter="missing" aria-pressed="false">Missing</button>
+        </div>
+      </div>
+      <div class="hunt-layout">
+        <section class="atlas-panel">
+          <div class="hunt-row">
+            <h2>Across America</h2>
+            <div id="zoom">
+              <button aria-label="Zoom out">−</button><button>Fit</button
+              ><button aria-label="Zoom in">+</button>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="shared-states-board" class="section section-card">
-        <div class="container trip-games-layout road-trip-states-layout">
-          <article class="project-card trip-summary-card road-trip-states-summary-card">
-            <div>
-              <p class="section-kicker">Live Board</p>
-              <h2>Shared State Totals</h2>
-              <p id="road-trip-states-status" class="small-note">Loading shared states board...</p>
-            </div>
-
-            <div class="trip-stat-grid" aria-live="polite">
-              <div class="trip-stat-chip">
-                <span class="small-note">States claimed</span>
-                <strong id="road-trip-states-unique-count">0</strong>
-              </div>
-              <div class="trip-stat-chip">
-                <span class="small-note">States left</span>
-                <strong id="road-trip-states-remaining-count">51</strong>
-              </div>
-              <div class="trip-stat-chip">
-                <span class="small-note">Board status</span>
-                <strong id="road-trip-states-percent">0%</strong>
-              </div>
-            </div>
-
-            <div class="entry-row">
-              <p class="entry-label">Recent taps</p>
-              <div id="road-trip-states-recent" class="quick-chip-wrap" aria-live="polite"></div>
-            </div>
-
-            <div class="trip-inline-note">
-              <strong>Claimed so far</strong>
-              <div id="road-trip-states-claimed-list" class="road-trip-state-pill-list"></div>
-            </div>
-          </article>
-
-          <section class="project-card trip-summary-card road-trip-states-board-card">
-            <div>
-              <p class="section-kicker">Common Board</p>
-              <h2>Tap States From One List</h2>
-              <p class="small-note">Signed in as Andy or Savannah: tap a state to add or remove it from the family board. Everyone else can watch the board live.</p>
-            </div>
-
-            <div id="road-trip-states-grid" class="road-trip-states-grid" aria-live="polite"></div>
-          </section>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-wrap">
-        <p>Carlsons Insane Road Trip, now collecting states together.</p>
-        <nav aria-label="Footer">
-          <ul class="footer-nav">
-            <li><a href="carlsons-road-trip.html">Live Map</a></li>
-            <li><a href="carlsons-road-trip-games.html">Games</a></li>
-            <li><a href="carlsons-road-trip-states.html">States</a></li>
-            <li><a href="states-competition.html">Competition</a></li>
-          </ul>
-        </nav>
+          <div id="hunt-viewport">
+            <svg id="hunt-map" viewBox="-63 0 1030 620" aria-label="U.S. license plate collection"></svg>
+          </div>
+          <div id="insets" aria-label="Small states and D.C."></div>
+          <p id="hunt-status" role="status">Connecting to the family board…</p>
+          <div id="recent-plates"></div>
+        </section>
+        <section class="atlas-panel">
+          <div class="hunt-row">
+            <h2>Plate collection</h2>
+            <span id="results"></span>
+          </div>
+          <div id="plate-rack"></div>
+        </section>
       </div>
-    </footer>
-
-    <script type="module">
-      import { hasSectionAccess, initHeaderAuth } from "./js/auth-shared.js";
-      import { mountSiteHeader } from "./js/header-component.js";
-      import { initHeaderShell } from "./js/header-shell.js";
-      import { initRevealMotion, refreshRevealMotion } from "./js/reveal-motion.js";
-      import { escapeHtml, ROAD_TRIP_ID } from "./js/road-trip-shared.js?v=20261220";
-      import {
-        createSharedStatesGamePreviewState,
-        ensureSharedStatesGame,
-        isRoadTripPlayer,
-        ROAD_TRIP_SHARED_STATES,
-        subscribeToSharedStatesGame,
-        toggleSharedStatesGameState,
-      } from "./js/road-trip-games-shared.js?v=20261220";
-
-      mountSiteHeader({
-        brandHref: "index.html",
-        navLinks: [
-          { label: "Home", href: "index.html" },
-          { label: "Hub", href: "carlsons-road-trip.html" },
-          { label: "Games", href: "carlsons-road-trip-games.html" },
-          { label: "States", href: "carlsons-road-trip-states.html" },
-          { label: "Photos", href: "carlsons-photo-proof-challenges.html" },
-        ],
-      });
-
-      const RECENT_STATES_STORAGE_KEY = "savemhq-road-trip-shared-states-recent-" + ROAD_TRIP_ID;
-      const statusText = document.getElementById("road-trip-states-status");
-      const uniqueCountValue = document.getElementById("road-trip-states-unique-count");
-      const remainingCountValue = document.getElementById("road-trip-states-remaining-count");
-      const percentValue = document.getElementById("road-trip-states-percent");
-      const recentStates = document.getElementById("road-trip-states-recent");
-      const claimedList = document.getElementById("road-trip-states-claimed-list");
-      const statesGrid = document.getElementById("road-trip-states-grid");
-
-      let canManageBoard = false;
-      let approvalPerson = "";
-      let sharedStatesState = createSharedStatesGamePreviewState();
-      let sharedStatesUnsubscribe = () => {};
-      let sharedStatesRetryTimeoutId = 0;
-
-      const getRecentStates = () => {
-        try {
-          const raw = localStorage.getItem(RECENT_STATES_STORAGE_KEY);
-          const parsed = JSON.parse(raw || "[]");
-          return Array.isArray(parsed)
-            ? parsed.filter((stateName) => ROAD_TRIP_SHARED_STATES.includes(stateName))
-            : [];
-        } catch {
-          return [];
-        }
-      };
-
-      const clearSharedStatesRetry = () => {
-        if (!sharedStatesRetryTimeoutId) {
-          return;
-        }
-
-        window.clearTimeout(sharedStatesRetryTimeoutId);
-        sharedStatesRetryTimeoutId = 0;
-      };
-
-      const saveRecentState = (stateName) => {
-        const normalized = ROAD_TRIP_SHARED_STATES.find((entry) => entry === stateName);
-        if (!normalized) {
-          return;
-        }
-
-        const next = [normalized, ...getRecentStates().filter((entry) => entry !== normalized)].slice(0, 8);
-        try {
-          localStorage.setItem(RECENT_STATES_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore storage failures on mobile private browsing.
-        }
-      };
-
-      const renderStatePills = (host, states = []) => {
-        host.innerHTML = states.length
-          ? states.map((stateName) => `<span class="state-pill seen">${escapeHtml(stateName)}</span>`).join("")
-          : '<p class="small-note">No states yet.</p>';
-      };
-
-      const renderRecentStates = () => {
-        const items = getRecentStates();
-        if (!items.length) {
-          recentStates.innerHTML = '<p class="small-note">No recent taps yet.</p>';
-          return;
-        }
-
-        recentStates.innerHTML = items
-          .map((stateName) => `<button class="quick-chip" type="button" data-state="${escapeHtml(stateName)}" ${!canManageBoard ? "disabled" : ""}>${escapeHtml(stateName)}</button>`)
-          .join("");
-      };
-
-      const renderGrid = () => {
-        const claimedSet = new Set(sharedStatesState.claimedStates || []);
-
-        statesGrid.innerHTML = ROAD_TRIP_SHARED_STATES
-          .map((stateName) => {
-            const isClaimed = claimedSet.has(stateName);
-            const statusLabel = isClaimed ? "Claimed" : "Open";
-
-            return `
-              <button
-                class="road-trip-state-option ${isClaimed ? "is-selected" : ""}"
-                type="button"
-                data-state="${escapeHtml(stateName)}"
-                ${!canManageBoard ? "disabled" : ""}
-              >
-                <span class="road-trip-state-option-name">${escapeHtml(stateName)}</span>
-                <span class="road-trip-state-option-meta">
-                  <span class="small-note">${statusLabel}</span>
-                </span>
-              </button>
-            `;
-          })
-          .join("");
-
-        refreshRevealMotion({ scope: statesGrid, selector: ".road-trip-state-option" });
-      };
-
-      const renderState = () => {
-        const claimedCount = Number(sharedStatesState.uniqueStateCount || 0);
-        const totalCount = ROAD_TRIP_SHARED_STATES.length;
-        const remainingCount = Math.max(0, totalCount - claimedCount);
-        const completionPercent = totalCount ? Math.round((claimedCount / totalCount) * 100) : 0;
-
-        uniqueCountValue.textContent = String(claimedCount);
-        remainingCountValue.textContent = String(remainingCount);
-        percentValue.textContent = `${completionPercent}%`;
-        renderRecentStates();
-        renderStatePills(claimedList, sharedStatesState.claimedStates || []);
-        renderGrid();
-      };
-
-      const scheduleSharedStatesRetry = () => {
-        if (document.hidden || sharedStatesRetryTimeoutId) {
-          return;
-        }
-
-        sharedStatesRetryTimeoutId = window.setTimeout(() => {
-          sharedStatesRetryTimeoutId = 0;
-          startSharedStatesSubscription();
-        }, 1800);
-      };
-
-      const startSharedStatesSubscription = () => {
-        clearSharedStatesRetry();
-        sharedStatesUnsubscribe();
-        sharedStatesUnsubscribe = subscribeToSharedStatesGame({
-          onData: (state) => {
-            clearSharedStatesRetry();
-            sharedStatesState = state || createSharedStatesGamePreviewState();
-            statusText.textContent = canManageBoard
-              ? "Shared states board is live. Tap any state from the common list."
-              : "Shared states board is live. Watching in read-only mode.";
-            renderState();
-          },
-          onError: (error) => {
-            console.error("Could not subscribe to shared states game", error);
-            const details = error && typeof error === "object" && "code" in error ? String(error.code) : "unknown";
-            statusText.textContent = `Could not load shared states board (${details}). Retrying...`;
-            renderState();
-            scheduleSharedStatesRetry();
-          },
-        });
-      };
-
-      const toggleState = async (stateName) => {
-        if (!canManageBoard || !approvalPerson) {
-          return;
-        }
-
-        statusText.textContent = "Updating shared states board...";
-
-        try {
-          await toggleSharedStatesGameState({ stateName });
-          saveRecentState(stateName);
-        } catch (error) {
-          console.error("Could not update shared states game", error);
-          const details = error && typeof error === "object" && "message" in error ? String(error.message) : "unknown";
-          statusText.textContent = `Could not update state (${details}).`;
-        }
-      };
-
-      initHeaderShell();
-      initRevealMotion();
-      renderState();
-      startSharedStatesSubscription();
-
-      statesGrid.addEventListener("click", (event) => {
-        const target = event.target instanceof Element ? event.target.closest(".road-trip-state-option") : null;
-        if (!target) {
-          return;
-        }
-
-        toggleState(String(target.getAttribute("data-state") || ""));
-      });
-
-      recentStates.addEventListener("click", (event) => {
-        const target = event.target instanceof Element ? event.target.closest(".quick-chip") : null;
-        if (!target) {
-          return;
-        }
-
-        toggleState(String(target.getAttribute("data-state") || ""));
-      });
-
-      window.addEventListener("pageshow", () => {
-        renderState();
-        startSharedStatesSubscription();
-      });
-
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-          renderState();
-          startSharedStatesSubscription();
-        }
-      });
-
-      initHeaderAuth({
-        onStateChange: async ({ user, isAdmin, approvalStatus, approvalPerson: nextApprovalPerson, approvalSections }) => {
-          approvalPerson = String(nextApprovalPerson || "").trim().toLowerCase();
-          const canAccessRoadTrip = Boolean(user) && hasSectionAccess({ isAdmin, approvalStatus, approvalSections, userEmail: user.email }, "road-trip");
-          canManageBoard = canAccessRoadTrip && (isAdmin || ((approvalStatus === "approved") && isRoadTripPlayer(approvalPerson)));
-
-          if (!user) {
-            statusText.textContent = "Watching the shared states board in read-only mode.";
-          } else if (!canAccessRoadTrip) {
-            statusText.textContent = "Signed in, but road-trip access is not assigned to this account.";
-          } else if (canManageBoard) {
-            statusText.textContent = "Shared board is live. Tap a state to add or remove it from the family board.";
-            try {
-              await ensureSharedStatesGame();
-            } catch (error) {
-              console.error("Could not initialize shared states game", error);
-            }
-          } else {
-            statusText.textContent = "Signed in, but this page is read-only unless you are Andy or Savannah.";
-          }
-
-          renderState();
-        },
-      });
-    </script>
+      <section class="atlas-panel">
+        <h2>Regional progress</h2>
+        <div id="regions"></div>
+      </section>
+      <section class="atlas-panel">
+        <h2>Family milestones</h2>
+        <div id="stamps"></div>
+      </section>
+      <div id="hunt-feedback" role="status" hidden><span></span><button hidden>Undo</button></div>
+    </main>
+    <script type="module" src="js/trip-hunt.js"></script>
   </body>
 </html>

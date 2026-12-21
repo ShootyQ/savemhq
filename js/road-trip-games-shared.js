@@ -580,7 +580,7 @@ const createSharedStatesGameState = ({ claimedStates = [] } = {}) => ({
   updatedAt: serverTimestamp(),
 });
 
-const normalizeSharedStatesGameState = (data) => {
+export const normalizeSharedStatesGameState = (data) => {
   const claimedStates = Array.isArray(data?.claimedStates)
     ? data.claimedStates.map((stateName) => normalizeRoadTripStateName(stateName)).filter(Boolean)
     : [
@@ -710,28 +710,18 @@ export const ensureSharedStatesGame = async () => {
   });
 };
 
-export const toggleSharedStatesGameState = async ({ stateName = "" } = {}) => {
-  const normalizedStateName = normalizeRoadTripStateName(stateName);
-
-  if (!normalizedStateName) {
-    throw new Error("invalid-road-trip-state");
-  }
-
-  await runTransaction(db, async (transaction) => {
+// Set the intended state inside the transaction. Two phones adding the
+// same plate must never toggle it off when Firestore retries a write.
+export const setSharedState = async ({ stateName, found }) => {
+  const name = normalizeRoadTripStateName(stateName);
+  if (!name || typeof found !== "boolean") throw new Error("invalid-road-trip-state");
+  return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(sharedStatesGameDocument);
-    const currentState = snapshot.exists()
-      ? normalizeSharedStatesGameState(snapshot.data())
-      : normalizeSharedStatesGameState(createSharedStatesGameState());
-
-    const currentStates = Array.isArray(currentState.claimedStates) ? currentState.claimedStates : [];
-    const nextStates = currentStates.includes(normalizedStateName)
-      ? currentStates.filter((entry) => entry !== normalizedStateName)
-      : [...currentStates, normalizedStateName].sort((left, right) => left.localeCompare(right));
-
-    transaction.set(
-      sharedStatesGameDocument,
-      sharedStatesGameDocumentData({ claimedStates: nextStates })
-    );
+    const { claimedStates } = normalizeSharedStatesGameState(snapshot.data());
+    if (claimedStates.includes(name) === found) return false;
+    const next = found ? [...claimedStates, name] : claimedStates.filter(entry => entry !== name);
+    transaction.set(sharedStatesGameDocument, sharedStatesGameDocumentData({ claimedStates: next }));
+    return true;
   });
 };
 

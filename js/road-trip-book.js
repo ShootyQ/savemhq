@@ -1,5 +1,5 @@
 import {
-  collection,
+  doc, getDoc, collection,
   getDocs,
   orderBy,
   query,
@@ -14,7 +14,8 @@ import {
   ROAD_TRIP_ROUTE_POINTS,
   ROAD_TRIP_TITLE,
 } from "./road-trip-shared.js?v=20261220";
-import { getPhotoProofChallengeMeta } from "./road-trip-games-shared.js?v=20261220";
+import { getPhotoProofChallengeMeta, SHARED_STATES_GAME_ID, normalizeSharedStatesGameState } from "./road-trip-games-shared.js?v=atlas";
+import { awards } from "./trip-progress.js";
 
 const DEFAULT_ITEMS_PER_PAGE = 10;
 const BOOK_FILE_NAME = "carlsons-road-trip-book.pdf";
@@ -164,109 +165,13 @@ const collectCoverPhotos = (items, count = 3) => unique(
   items.flatMap((item) => item.photos || []).filter(Boolean)
 ).slice(0, count);
 
-const pickCoverQuote = (items) => items.find((item) => item.caption && item.caption.length >= 18)?.caption || "The good stuff was already in the timeline. This just gives it a proper home.";
+const pickCoverQuote = (items) => items.find(item=>item.theme==="quote" && item.caption)?.caption || items.find((item) => item.caption && item.caption.length >= 18)?.caption || "From the back seat of the Carlson family van.";
 
-const pageVariantForIndex = (pageIndex, itemsPerPage) => {
-  const dense = itemsPerPage >= 12;
-
-  if (dense) {
-    return ["variant-journal", "variant-film", "variant-feature"][pageIndex % 3];
-  }
-
-  return ["variant-feature", "variant-journal", "variant-film", "variant-mosaic"][pageIndex % 4];
-};
-
-const summarizePageItems = (pageItems) => {
-  const counts = pageItems.reduce((accumulator, item) => {
-    const key = String(item.kicker || "Moment").trim();
-    accumulator.set(key, (accumulator.get(key) || 0) + 1);
-    return accumulator;
-  }, new Map());
-
-  const topLabels = [...counts.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, 2)
-    .map(([label]) => label);
-
-  return topLabels.length ? `${topLabels.join(" + ")} in sequence` : "Chronological trip moments";
-};
-
-const pageDateRangeLabel = (pageItems) => {
-  const start = pageItems[0]?.createdAt || null;
-  const end = pageItems[pageItems.length - 1]?.createdAt || null;
-
-  if (!start && !end) {
-    return "Undated";
-  }
-
-  if (formatShortDate(start) === formatShortDate(end)) {
-    return formatShortDate(start);
-  }
-
-  return `${formatShortDate(start)} -> ${formatShortDate(end)}`;
-};
-
-const pageTitleForItems = (pageItems) => {
-  const featuredItem = pageItems.find((item) => item.photos.length) || pageItems[0];
-  return featuredItem ? featuredItem.title : "Road Trip Timeline";
-};
-
-const pageDekForItems = (pageItems) => {
-  const featuredItem = pageItems.find((item) => item.caption) || pageItems[0];
-  return featuredItem ? featuredItem.caption : "Snapshots, one-liners, and stop-by-stop moments from the road.";
-};
-
-const pageToneForItems = (pageItems) => {
-  const counts = pageItems.reduce((accumulator, item) => {
-    const key = String(item.theme || "activity");
-    accumulator.set(key, (accumulator.get(key) || 0) + 1);
-    return accumulator;
-  }, new Map());
-
-  return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || "activity";
-};
-
-const splitPageItems = (pageItems) => {
-  const featuredIndex = Math.max(0, pageItems.findIndex((item) => item.photos.length));
-  const featuredItem = pageItems[featuredIndex] || pageItems[0] || null;
-  const remainder = pageItems.filter((_, index) => index !== featuredIndex);
-  const quoteItem = remainder.find((item) => !item.photos.length && item.caption);
-  const visualItems = remainder.filter((item) => item !== quoteItem && item.photos.length);
-  const noteItems = remainder.filter((item) => item !== quoteItem && !item.photos.length);
-  const mixedItems = remainder.filter((item) => item !== quoteItem && !visualItems.includes(item) && !noteItems.includes(item));
-
-  return {
-    featuredItem,
-    quoteItem,
-    visualItems,
-    noteItems,
-    mixedItems,
-    remainder,
-  };
-};
-
-const createQuoteBand = (item, indexOffset) => {
-  if (!item) {
-    return "";
-  }
-
-  return `
-    <aside class="book-quote-band theme-${escapeHtml(item.theme || "activity")}">
-      <div class="book-quote-band-mark">${indexOffset}</div>
-      <div class="book-quote-band-copy">
-        <p class="book-quote-band-kicker">${escapeHtml(item.kicker)}</p>
-        <blockquote>${escapeHtml(item.caption || item.title)}</blockquote>
-        <p class="book-quote-band-meta">${escapeHtml([item.subtitle, item.dateOnlyLabel].filter(Boolean).join(" • "))}</p>
-      </div>
-    </aside>
-  `;
-};
-
-const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
+const createCoverPage = ({ bookTitle, items, totalPages, plates }) => {
   const firstDate = items[0]?.createdAt || null;
   const lastDate = items[items.length - 1]?.createdAt || null;
   const photoCount = items.reduce((total, item) => total + item.photos.length, 0);
-  const pageEstimate = Math.max(1, Math.ceil(items.length / itemsPerPage) + 1);
+  const prizes = awards(plates || []).filter(a=>a.earned).map(a=>a.title);
   const heroPhoto = collectHeroPhoto(items);
   const coverPhotos = collectCoverPhotos(items, 3);
   const coverQuote = pickCoverQuote(items);
@@ -278,7 +183,7 @@ const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
           <p class="book-toolbar-kicker">Road Trip Book</p>
         <h1 class="book-cover-title">${escapeHtml(bookTitle || ROAD_TRIP_TITLE)}</h1>
         <p class="book-cover-subtitle">
-          A compact scrapbook built automatically from the live road-trip timeline, kept in timestamp order with small photos, challenge uploads, and the best quick captions.
+          The places we stopped, the songs we sang and the things we said along the way.
         </p>
         </div>
         <div class="book-cover-meta">
@@ -296,8 +201,8 @@ const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
               <strong>${escapeHtml(`${formatDate(firstDate)} - ${formatDate(lastDate)}`)}</strong>
             </div>
             <div class="book-cover-stat">
-              <span class="book-cover-route">Estimated pages</span>
-              <strong>${pageEstimate}</strong>
+              <span class="book-cover-route">Pages</span>
+              <strong>${totalPages}</strong>
             </div>
           </div>
           ${routeStops.length ? `<div>
@@ -307,7 +212,7 @@ const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
             </div>
           </div>` : ""}
           <p class="book-cover-note">
-            Default layout is ${itemsPerPage} entries per page. If the book feels too dense, switch to 8. If it still feels too long, switch to 12.
+            ${plates ? `Family plate hunt · ${plates.length} / 51 · ${prizes.join(" · ")}` : ""}
           </p>
           <div class="book-cover-quote">
             <p>${escapeHtml(coverQuote)}</p>
@@ -316,11 +221,11 @@ const createCoverPage = ({ bookTitle, items, itemsPerPage }) => {
       </section>
       <aside class="book-cover-photo-stack">
         <div class="book-cover-photo-grid">
-          ${heroPhoto ? `<div class="book-cover-photo"><img src="${escapeHtml(heroPhoto)}" alt="Road trip cover collage" crossorigin="anonymous" referrerpolicy="no-referrer" /></div>` : ""}
+          ${heroPhoto ? `<div class="book-cover-photo"><img src="${escapeHtml(heroPhoto)}" alt="Road trip cover collage" referrerpolicy="no-referrer" /></div>` : ""}
           <div class="book-cover-photo-column">
             ${coverPhotos.slice(1).map((photoUrl, photoIndex) => `
               <div class="book-cover-photo-small">
-                <img src="${escapeHtml(photoUrl)}" alt="Road trip detail ${photoIndex + 1}" crossorigin="anonymous" referrerpolicy="no-referrer" />
+                <img src="${escapeHtml(photoUrl)}" alt="Road trip detail ${photoIndex + 1}" referrerpolicy="no-referrer" />
               </div>
             `).join("")}
           </div>
@@ -355,7 +260,6 @@ const createEntryCard = (item, indexOffset, { cardRole = "standard", styleVarian
             <img
               src="${escapeHtml(photoUrl)}"
               alt="${escapeHtml(`${item.title} photo ${photoIndex + 1}`)}"
-              crossorigin="anonymous"
               referrerpolicy="no-referrer"
             />
           </figure>
@@ -392,120 +296,13 @@ const createEntryCard = (item, indexOffset, { cardRole = "standard", styleVarian
   `;
 };
 
-const pageGridTemplate = (itemsPerPage) => {
-  const columns = itemsPerPage >= 12 ? 3 : 2;
-  const rows = Math.ceil(itemsPerPage / columns);
-
-  return `grid-template-columns: repeat(${columns}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, minmax(0, 1fr));`;
-};
-
-const createFeatureLayout = ({ pageItems, pageIndex, itemsPerPage }) => {
-  const { featuredItem, quoteItem, visualItems, noteItems, mixedItems } = splitPageItems(pageItems);
-  const supportingVisuals = [...visualItems, ...mixedItems].slice(0, 2);
-  const supportNotes = [...noteItems, ...visualItems.slice(2), ...mixedItems.slice(2)].slice(0, Math.max(2, itemsPerPage - 3));
-
-  return `
-    <section class="book-spread book-spread-feature">
-      <div class="book-spread-main">
-        ${featuredItem ? createEntryCard(featuredItem, ((pageIndex - 2) * itemsPerPage) + 1, { cardRole: "featured", styleVariant: "hero" }) : ""}
-      </div>
-      <aside class="book-spread-side">
-        ${supportingVisuals.map((item, index) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + index + 2, { cardRole: "secondary", styleVariant: "panel" })).join("")}
-      </aside>
-      ${quoteItem ? createQuoteBand(quoteItem, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(quoteItem) + 1) : ""}
-      <div class="book-spread-strip">
-        ${supportNotes.map((item) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, { styleVariant: "mini" })).join("")}
-      </div>
-    </section>
-  `;
-};
-
-const createJournalLayout = ({ pageItems, pageIndex, itemsPerPage }) => {
-  const { featuredItem, quoteItem, visualItems, noteItems, mixedItems } = splitPageItems(pageItems);
-  const noteColumnItems = [...visualItems.slice(0, 1), ...noteItems, ...mixedItems].slice(0, itemsPerPage - 1);
-
-  return `
-    <section class="book-spread book-spread-journal">
-      <div class="book-journal-main">
-        ${featuredItem ? createEntryCard(featuredItem, ((pageIndex - 2) * itemsPerPage) + 1, { cardRole: "featured", styleVariant: "essay" }) : ""}
-        ${quoteItem ? createQuoteBand(quoteItem, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(quoteItem) + 1) : ""}
-      </div>
-      <aside class="book-journal-notes">
-        ${noteColumnItems.map((item) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, { styleVariant: "compact" })).join("")}
-      </aside>
-    </section>
-  `;
-};
-
-const createFilmLayout = ({ pageItems, pageIndex, itemsPerPage }) => {
-  const { featuredItem, quoteItem, visualItems, noteItems, mixedItems } = splitPageItems(pageItems);
-  const topRowItems = [featuredItem, ...visualItems.slice(0, 2)].filter(Boolean).slice(0, 3);
-  const bottomItems = [...noteItems, ...mixedItems, ...visualItems.slice(2)].slice(0, itemsPerPage - topRowItems.length);
-
-  return `
-    <section class="book-spread book-spread-film">
-      <div class="book-film-top">
-        ${topRowItems.map((item, index) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, {
-          cardRole: index === 0 ? "featured" : "secondary",
-          styleVariant: index === 0 ? "wide" : "panel",
-        })).join("")}
-      </div>
-      ${quoteItem ? createQuoteBand(quoteItem, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(quoteItem) + 1) : ""}
-      <div class="book-film-bottom">
-        ${bottomItems.map((item) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, { styleVariant: "mini" })).join("")}
-      </div>
-    </section>
-  `;
-};
-
-const createMosaicLayout = ({ pageItems, pageIndex, itemsPerPage }) => {
-  const orderedItems = [...pageItems];
-
-  return `
-    <section class="book-spread book-spread-mosaic">
-      ${orderedItems.slice(0, Math.min(orderedItems.length, 6)).map((item, index) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, {
-        cardRole: index === 0 ? "featured" : (index < 3 ? "secondary" : "standard"),
-        styleVariant: index === 0 ? "hero" : (index < 3 ? "panel" : "compact"),
-      })).join("")}
-      ${orderedItems.slice(6).map((item) => createEntryCard(item, ((pageIndex - 2) * itemsPerPage) + pageItems.indexOf(item) + 1, { styleVariant: "mini" })).join("")}
-    </section>
-  `;
-};
-
-const createContentPage = ({ pageIndex, pageItems, itemsPerPage, totalPages }) => {
-  const variant = pageVariantForIndex(pageIndex, itemsPerPage);
-  const tone = pageToneForItems(pageItems);
-  const pageTitle = pageTitleForItems(pageItems);
-  const pageDek = pageDekForItems(pageItems);
-  const pageSummary = summarizePageItems(pageItems);
-  const dateRangeLabel = pageDateRangeLabel(pageItems);
-
-  const spreadMarkup = variant === "variant-feature"
-    ? createFeatureLayout({ pageItems, pageIndex, itemsPerPage })
-    : variant === "variant-journal"
-      ? createJournalLayout({ pageItems, pageIndex, itemsPerPage })
-      : variant === "variant-film"
-        ? createFilmLayout({ pageItems, pageIndex, itemsPerPage })
-        : createMosaicLayout({ pageItems, pageIndex, itemsPerPage });
-
-  return `
-  <article class="book-page ${variant} density-${itemsPerPage} tone-${tone}">
-    <header class="book-page-header">
-      <div class="book-page-title-wrap">
-        <p class="book-page-pretitle">Road Trip Timeline • Page ${pageIndex} of ${totalPages}</p>
-        <h2 class="book-page-title">${escapeHtml(pageTitle)}</h2>
-        <div class="book-page-dek">${escapeHtml(pageDek)}</div>
-      </div>
-      <div>
-        <p class="book-page-count">${escapeHtml(dateRangeLabel)}</p>
-        <p class="book-page-summary">${escapeHtml(pageSummary)}</p>
-      </div>
-    </header>
-    ${spreadMarkup}
-    <div class="book-footer">${pageIndex}</div>
-  </article>
-`;
-};
+function createContentPage({date, entries, start}, index, pages) {
+  return `<article class="book-page atlas-chapter">
+    <header><small>Road journal · ${index+2} / ${pages.length+1}</small>
+      <h2>${escapeHtml(date)}</h2></header>
+    <div class="chapter-cards">${entries.map((item,i)=>createEntryCard(item,start+i+1)).join("")}</div>
+  </article>`;
+}
 
 const waitForImages = async (root) => {
   const imageElements = Array.from(root.querySelectorAll("img"));
@@ -516,9 +313,11 @@ const waitForImages = async (root) => {
       return;
     }
 
-    const finish = () => resolve();
+    const finish = () => {
+      if (image.complete) resolve();
+    };
     image.addEventListener("load", finish, { once: true });
-    image.addEventListener("error", finish, { once: true });
+    image.addEventListener("error", finish);
   })));
 };
 
@@ -568,10 +367,14 @@ function renderDays(items) {
     if (!days.has(key)) days.set(key, []);
     days.get(key).push(item);
   }
+  const quotes=items.filter(item=>item.theme==="quote");
+  document.getElementById("backseat-quotes").innerHTML=quotes.length?`<details><summary>Backseat quotes · ${quotes.length}</summary>
+    ${quotes.map(item=>`<blockquote>“${escapeHtml(item.caption)}” <cite>— ${escapeHtml(item.title)}</cite></blockquote>`).join("")}</details>`:"";
   document.getElementById("daily-highlights").innerHTML = Array.from(days, ([day, entries]) => {
     const count = entries.reduce((sum, item) => sum + item.photos.length, 0);
+    const highlight = entries.find(item=>item.photos.length)?.photos[0];
     return `<details>
-      <summary>${escapeHtml(day)} · ${entries.length} entries · ${count} photos</summary>
+      <summary>${highlight ? `<img src="${escapeHtml(highlight)}" alt="">`:""}${escapeHtml(day)} · ${entries.length} entries · ${count} photos</summary>
       ${entries.map(item => `<article>
         <strong>${escapeHtml(item.title)}</strong>
         <p>${escapeHtml(item.caption)}</p>
@@ -579,10 +382,11 @@ function renderDays(items) {
       </article>`).join("")}
     </details>`;
   }).join("");
+  return days;
 }
 
-const renderBook = ({ bookTitle, items, itemsPerPage }) => {
-  renderDays(items);
+const renderBook = ({ bookTitle, items, itemsPerPage, plates }) => {
+  const days=renderDays(items);
   if (!items.length) {
     elements.root.innerHTML = `
       <article class="book-toolbar-card book-empty-state">
@@ -592,24 +396,39 @@ const renderBook = ({ bookTitle, items, itemsPerPage }) => {
     return { totalPages: 0 };
   }
 
-  const pages = chunkItems(items, itemsPerPage);
-  const totalPages = pages.length + 1;
-  const pageMarkup = [createCoverPage({ bookTitle, items, itemsPerPage })]
-    .concat(pages.map((pageItems, pageIndex) => createContentPage({
-      pageIndex: pageIndex + 2,
-      pageItems,
-      itemsPerPage,
-      totalPages,
-    })));
-
-  elements.root.innerHTML = pageMarkup.join("");
+  const pages=[];
+  let start=0;
+  for(const [date, dayItems] of days){
+    for(const entries of chunkItems(dayItems,itemsPerPage)){
+      pages.push({date,entries,start});
+      start+=entries.length;
+    }
+  }
+  const totalPages=pages.length+1;
+  const pageMarkup=[createCoverPage({bookTitle,items,totalPages,plates}),...pages.map(createContentPage)];
+  // Storage allows canvas export on configured origins. Retry display-only
+  // if the origin lacks CORS so print and the on-screen album still work.
+  const pagesTemplate = document.createElement("template");
+  pagesTemplate.innerHTML = pageMarkup.join("");
+  for(const photo of pagesTemplate.content.querySelectorAll("img")){
+    photo.crossOrigin="anonymous";
+    photo.addEventListener("error",()=>{
+      photo.dataset.printOnly="true";
+      photo.removeAttribute("crossorigin");
+      photo.src=photo.src;
+    },{once:true});
+  }
+  elements.root.replaceChildren(pagesTemplate.content);
 
   return { totalPages };
 };
 
 const downloadPdf = async () => {
-  if (!window.html2pdf) {
-    setStatus("PDF library still loading. Try again in a second, or use Print / Save PDF.");
+  // Very long canvases exceed browser limits, particularly on phones.
+  if (!window.html2pdf || elements.root.querySelector("[data-print-only]") ||
+      elements.root.scrollHeight * 2 > 16000 || window.innerWidth < 960) {
+    setStatus("Use Save as PDF in the print dialog to include the full book and photos.");
+    window.print();
     return;
   }
 
@@ -648,13 +467,19 @@ const buildBook = async ({ triggerPrint = false, triggerDownload = false } = {})
   setStatus("Loading trip entries...");
 
   try {
-    const items = await buildTimelineItems({ includePhotoProof: controls.includePhotoProof });
+    const [items, plates] = await Promise.all([
+      buildTimelineItems({ includePhotoProof: controls.includePhotoProof }),
+      getDoc(doc(db,"roadTrips",ROAD_TRIP_ID,"games",SHARED_STATES_GAME_ID))
+        .then(snap=>snap.exists()?normalizeSharedStatesGameState(snap.data()).claimedStates:null)
+        .catch(()=>null)
+    ]);
 
     if (activeBuildToken !== buildToken) {
       return;
     }
 
     const { totalPages } = renderBook({
+      plates,
       bookTitle: controls.bookTitle,
       items,
       itemsPerPage: controls.itemsPerPage,
@@ -669,7 +494,12 @@ const buildBook = async ({ triggerPrint = false, triggerDownload = false } = {})
     setStatus(`Built ${items.length} entries into ${totalPages} pages.`);
 
     if (triggerDownload) {
-      await downloadPdf();
+      try {
+        await downloadPdf();
+      } catch {
+        setStatus("Direct download unavailable. Use Save as PDF in the print dialog.");
+        window.print();
+      }
       return;
     }
 
@@ -679,6 +509,7 @@ const buildBook = async ({ triggerPrint = false, triggerDownload = false } = {})
       }, 100);
     }
   } catch (error) {
+    console.error(error);
     const errorMessage = error && typeof error === "object" && "message" in error ? String(error.message) : "unknown error";
     elements.root.innerHTML = `
       <article class="book-toolbar-card book-empty-state">

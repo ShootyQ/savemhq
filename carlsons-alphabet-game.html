@@ -10,35 +10,16 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="trip-journal.css">
-    <script type="module" src="./js/trip-shell.js"></script>
+    <script type="module" src="./js/trip-shell.js?v=atlas"></script>
+    <link rel="stylesheet" href="trip-atlas.css">
   </head>
   <body data-page="road-trip-games">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div id="site-header-root"></div>
 
     <main id="main-content">
-      <section class="hero section">
-        <div class="container hero-inner trip-hero-grid">
-          <div class="home-hero-copy">
-            <p class="tagline">Game Two</p>
-            <h1>Alphabet Game</h1>
-            <p class="subheadline">
-              A clean little win tracker for the game where we only care who finished first.
-            </p>
-            <div class="hero-surface">
-              <p class="intro">
-                No extra logging here. Just tap the winner, keep the score moving, and jump back into the game.
-              </p>
-              <p class="wink">Family and friends can watch live. Andy and Savannah can update the score.</p>
-            </div>
-            <div class="hero-actions trip-live-links">
-              <a class="btn btn-primary" href="#alphabet-scoreboard">Open Tracker</a>
-              <a class="btn btn-secondary" href="carlsons-road-trip-games.html">Back To Games Hub</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <header class="atlas-banner atlas-width"><small>Road trip games</small>
+        <h1>Alphabet Game</h1><a href="carlsons-road-trip-games.html">All games ↗</a></header>
       <section id="alphabet-scoreboard" class="section section-card">
         <div class="container trip-games-layout">
           <article class="project-card trip-summary-card trip-games-summary-card">
@@ -70,8 +51,8 @@
             </div>
 
             <div class="trip-game-action-grid">
-              <button id="alphabet-game-andy-button" class="btn btn-primary trip-game-win-button" type="button">Add Andy Win</button>
-              <button id="alphabet-game-savannah-button" class="btn btn-secondary trip-game-win-button" type="button">Add Savannah Win</button>
+              <button id="alphabet-game-andy-button" class="btn btn-primary trip-game-win-button" type="button"><img src="images/family/andy.png" alt=""> Andy won</button>
+              <button id="alphabet-game-savannah-button" class="btn btn-secondary trip-game-win-button" type="button"><img src="images/family/savannah.png" alt=""> Savannah won</button>
             </div>
           </section>
         </div>
