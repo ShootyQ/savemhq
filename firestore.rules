@@ -709,6 +709,27 @@ service cloud.firestore {
         && approvalPersonMatches(get(/databases/$(database)/documents/roadTrips/$(tripId)/events/$(eventId)).data.person);
     }
 
+    function validCarBrandBoard() {
+      let data = request.resource.data;
+      let brands = [
+        "acura", "alfa-romeo", "aston-martin", "audi", "bentley", "bmw",
+        "buick", "cadillac", "chevrolet", "chrysler", "dodge", "ferrari",
+        "fiat", "ford", "genesis", "gmc", "honda", "hyundai",
+        "ineos", "infiniti", "jeep", "kia", "lamborghini", "land-rover",
+        "lexus", "lincoln", "lotus", "lucid", "maserati", "mazda",
+        "mclaren", "mercedes-benz", "mini", "mitsubishi", "nissan", "polestar",
+        "porsche", "ram", "rivian", "rolls-royce", "subaru", "tesla",
+        "toyota", "vinfast", "volkswagen", "volvo"
+      ];
+      return (isAutoApprovedUser() || approvalPersonMatches("andy") || approvalPersonMatches("savannah"))
+        && data.keys().hasOnly(["tripId", "gameId", "brandIds", "updatedAt"])
+        && data.updatedAt == request.time
+        && data.brandIds is list
+        && data.brandIds.size() <= brands.size()
+        && data.brandIds.toSet().size() == data.brandIds.size()
+        && data.brandIds.hasOnly(brands);
+    }
+
     function sharedStatesGameKeysAreAllowed() {
       return request.resource.data.keys().hasAll([
         "tripId",
@@ -1387,6 +1408,9 @@ service cloud.firestore {
             gameId == "road-trip-scavenger-hunt"
             && request.resource.data.title == "Road Trip Scavenger Hunt"
             && scavengerHuntKeysAreAllowed()
+          ) || (
+            gameId == "car-brand-collector"
+            && validCarBrandBoard()
           ) || (
             gameId == "shared-states-game"
             && request.resource.data.title == "Shared States Game"

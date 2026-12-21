@@ -134,8 +134,12 @@
           : "No bingo wins yet.";
       };
 
+      import { brandGame, watchBrands } from "./js/trip-brand-store.js";
+      import { brands } from "./js/trip-brand-catalog.js";
+      const games = ROAD_TRIP_IS_ARCHIVED ? ROAD_TRIP_GAME_DECK : [brandGame, ...ROAD_TRIP_GAME_DECK];
+      let brandScore = "Checking brands…";
       const renderGames = () => {
-        gamesGrid.innerHTML = ROAD_TRIP_GAME_DECK
+        gamesGrid.innerHTML = games
           .map((game) => {
             const isBingo = game.id === "kids-said-it-bingo";
             const isAlphabet = game.id === "alphabet-game";
@@ -174,7 +178,7 @@
                     `
               : "";
 
-            const summaryLabel = isBingo && bingoState
+            const summaryLabel = game.id === brandGame.id ? brandScore : isBingo && bingoState
               ? `Last win: ${escapeHtml(bingoState.lastWinnerLabel || "Waiting for the first bingo")}`
               : isAlphabet && alphabetState
                 ? `Last win: ${escapeHtml(alphabetState.lastWinnerLabel || "Waiting for the first alphabet win")}`
@@ -207,6 +211,12 @@
       };
 
       initHeaderShell();
+      if (!ROAD_TRIP_IS_ARCHIVED) {
+        watchBrands(
+          (ids) => { brandScore = ids.length + " / " + brands.length + " brands collected"; renderGames(); },
+          () => { brandScore = "Score unavailable"; renderGames(); }
+        );
+      }
       initRevealMotion();
 
       initHeaderAuth({

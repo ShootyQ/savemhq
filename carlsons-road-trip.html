@@ -16,7 +16,7 @@
     />
     <link rel="stylesheet" href="trip-journal.css">
     <script type="module" src="./js/trip-shell.js?v=atlas"></script>
-    <link rel="stylesheet" href="trip-atlas.css">
+    <link rel="stylesheet" href="trip-atlas.css?v=cars">
   </head>
   <body data-page="road-trip-hub">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -31,6 +31,7 @@
       <section class="dash-grid atlas-width" data-current-trip>
         <a id="dash-latest" href="#memories"><img hidden alt=""><div><small id="dash-count">Latest memory</small><strong id="dash-caption">Loading…</strong></div></a>
         <a href="carlsons-road-trip-states.html" class="dash-plates"><small>Family plate hunt</small><strong id="dash-plates">Checking plates…</strong><progress id="dash-progress" max="51" aria-label="Family collection"></progress></a>
+        <a href="carlsons-road-trip-cars.html"><small>Car Brand Collector</small><strong id="dash-cars">Checking brands…</strong><progress id="dash-car-progress" aria-label="Car brands found"></progress></a>
         <article><small>Andy &amp; Savannah · Live scores</small>
           <div class="dash-links">
             <a href="carlsons-kids-said-it-bingo.html">Bingo<b id="dash-bingo">—</b></a>
@@ -103,7 +104,7 @@
     </main>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script type="module">
-      import { dashboard, latest, journey } from "./js/trip-dashboard.js";
+      import { dashboard, latest, journey } from "./js/trip-dashboard.js?v=cars";
       import { tripDay, pinGroups } from "./js/trip-journal.js";
       import { hasSectionAccess, initHeaderAuth } from "./js/auth-shared.js";
       import { initHeaderShell } from "./js/header-shell.js";
